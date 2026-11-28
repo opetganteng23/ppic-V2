@@ -129,3 +129,19 @@ main > *:nth-child(n + 5) { animation-delay: 160ms; }
     linear-gradient(to bottom, rgb(23 68 176 / 0.06) 1px, transparent 1px);
   background-size: 56px 56px;
 }
+
+/* Loader globe: strip benua bergeser = globe berputar; pesawat mengorbit. */
+@keyframes globe-spin {
+  from { transform: translateX(0); }
+  to { transform: translateX(-96px); }
+}
+@keyframes globe-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.globe-spin { animation: globe-spin 3.2s linear infinite; }
+.globe-orbit { animation: globe-orbit 2.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .globe-spin { animation-duration: 12s; }
+  .globe-orbit { animation-duration: 8s; }
+}

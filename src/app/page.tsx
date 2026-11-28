@@ -66,8 +66,8 @@ export default async function Home() {
               <div className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-brand-100 bg-white px-3 py-1 text-xs font-medium text-brand-700 shadow-sm">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold-400" /> Booking online · konfirmasi otomatis
               </div>
-              <h1 className="animate-fade-up mt-5 text-4xl font-semibold leading-[1.12] tracking-tight [animation-delay:80ms] sm:text-5xl lg:text-[56px]">
-                Sewa simulator <span className="bg-gradient-to-r from-brand-600 to-gold-500 bg-clip-text text-transparent">Boeing & Airbus</span> di PPI Curug
+              <h1 className="animate-fade-up mt-5 text-4xl font-semibold leading-[1.12] tracking-tight [animation-delay:80ms] sm:text-5xl lg:text-[52px]">
+                <span className="bg-gradient-to-r from-brand-600 to-gold-500 bg-clip-text text-transparent">Flight Simulator</span> Politeknik Penerbangan Indonesia Curug
               </h1>
               <p className="animate-fade-up mt-5 max-w-xl text-base text-slate-600 [animation-delay:160ms] sm:text-lg">
                 Full Flight Simulator dan Flight Training Device. Sewa mandiri per jam (dry lease) atau training dengan instruktur per orang per sesi (wet lease).

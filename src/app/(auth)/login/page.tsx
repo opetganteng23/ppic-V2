@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <h1 className="mb-1 text-2xl font-semibold tracking-tight text-navy-900">Selamat datang kembali</h1>
       <p className="mb-5 text-sm text-slate-500">Gunakan username atau email Anda.</p>
       {sp.reset && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Password berhasil diganti. Silakan masuk.</p>}
-      <ActionForm action={loginAction}>
+      <ActionForm action={loginAction} noConfirm>
         <input type="hidden" name="next" value={typeof sp.next === "string" ? sp.next : ""} />
         <Input label="Username atau email" name="identifier" autoComplete="username" required />
         <Input label="Password" name="password" type="password" autoComplete="current-password" required />

@@ -16,12 +16,12 @@ export default async function VerifyEmailPage() {
       <p className="mb-5 text-sm text-slate-500">
         Kami mengirim kode 6 angka ke <b>{me.email}</b>. Kode berlaku 10 menit.
       </p>
-      <ActionForm action={verifyEmailAction}>
+      <ActionForm action={verifyEmailAction} noConfirm>
         <Input label="Kode verifikasi" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required />
         <SubmitButton className="w-full">Verifikasi</SubmitButton>
       </ActionForm>
       <div className="mt-4 flex items-center justify-between text-sm">
-        <ActionForm action={resendOtpAction} className="space-y-2">
+        <ActionForm action={resendOtpAction} className="space-y-2" noConfirm>
           <SubmitButton variant="secondary">Kirim ulang kode</SubmitButton>
         </ActionForm>
         <form action={logoutAction}>

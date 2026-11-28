@@ -6,7 +6,42 @@ import { AREA_ROLES, ROLE_HOME, SESSION_COOKIE, verifySession } from "@/lib/sess
  * terverifikasi, dan role harus sesuai area. Pengecekan otoritatif (user aktif,
  * sessionVersion) tetap dilakukan di server lewat src/lib/auth.ts.
  */
+/**
+ * Content Security Policy dengan nonce per request (lihat docs Next.js: guides/content-security-policy).
+ * Script hanya boleh dari situs sendiri + yang membawa nonce. Style memakai 'unsafe-inline'
+ * karena atribut style dari React tidak bisa diberi nonce.
+ */
+function buildCsp(nonce: string) {
+  const dev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data:",
+    "font-src 'self'",
+    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(dev ? [] : ["upgrade-insecure-requests"]),
+  ].join("; ");
+}
+
 export async function proxy(req: NextRequest) {
+  const res = await gate(req);
+  if (res.headers.get("location")) return res; // redirect tidak butuh CSP
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = buildCsp(nonce);
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+  const next = NextResponse.next({ request: { headers: requestHeaders } });
+  next.headers.set("Content-Security-Policy", csp);
+  return next;
+}
+
+async function gate(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
 

@@ -8,7 +8,8 @@ import { cn } from "./ui";
 type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
 
 /** Form yang menampilkan pesan error/sukses dari server action. */
-export function ActionForm({ action, children, className, resetOnSuccess, confirm }: { action: Action; children: ReactNode; className?: string; resetOnSuccess?: boolean; confirm?: string }) {
+/** Konfirmasi ditangani global oleh <ConfirmGuard>: `confirm` = pesan khusus, `noConfirm` = lewati (mis. login). */
+export function ActionForm({ action, children, className, resetOnSuccess, confirm, noConfirm }: { action: Action; children: ReactNode; className?: string; resetOnSuccess?: boolean; confirm?: string; noConfirm?: boolean }) {
   const [state, formAction] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -19,9 +20,8 @@ export function ActionForm({ action, children, className, resetOnSuccess, confir
       ref={ref}
       action={formAction}
       className={cn("space-y-4", className)}
-      onSubmit={(e) => {
-        if (confirm && !window.confirm(confirm)) e.preventDefault();
-      }}
+      data-confirm={confirm}
+      data-no-confirm={noConfirm ? "" : undefined}
     >
       {state?.error && <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-950 dark:text-red-300">{state.error}</div>}
       {state?.ok && state.message && <div role="status" className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300">{state.message}</div>}
