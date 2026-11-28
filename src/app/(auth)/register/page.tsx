@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { RegisterForm } from "./register-form";
 
-export const metadata = { title: "Daftar" };
+export const metadata = { title: "Daftar", description: "Buat akun perorangan atau perusahaan/maskapai untuk booking simulator PPI Curug.", alternates: { canonical: "/register" } };
 
 export default function RegisterPage() {
   return (

@@ -12,6 +12,7 @@ import { BookingSteps } from "@/components/booking-steps";
 import { PublicCalendar } from "./jadwal/calendar";
 
 export const dynamic = "force-dynamic";
+export const metadata = { alternates: { canonical: "/" } };
 
 const DEVICE_LABEL: Record<string, string> = { FFS: "Full Flight Simulator", FTD: "Flight Training Device" };
 const DEVICE_INFO: Record<string, string> = {

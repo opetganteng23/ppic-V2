@@ -4,7 +4,11 @@ import { PublicFooter } from "@/components/public-footer";
 import { PublicCalendar } from "./calendar";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Jadwal simulator" };
+export const metadata = {
+  title: "Jadwal simulator",
+  description: "Kalender ketersediaan kursi Full Flight Simulator & FTD Boeing dan Airbus di PPI Curug, 2 minggu ke depan.",
+  alternates: { canonical: "/jadwal" },
+};
 
 export default async function JadwalPage() {
   const simulators = await prisma.simulator.findMany({ where: { isActive: true }, orderBy: [{ category: "desc" }, { deviceType: "asc" }, { code: "asc" }], select: { id: true, name: true, category: true, deviceType: true } });

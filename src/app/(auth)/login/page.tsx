@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionForm, Input, SubmitButton } from "@/components/forms";
 import { loginAction } from "../actions";
 
-export const metadata = { title: "Masuk" };
+export const metadata = { title: "Masuk", alternates: { canonical: "/login" } };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
