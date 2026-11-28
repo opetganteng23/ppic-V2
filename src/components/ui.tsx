@@ -7,7 +7,7 @@ export function cn(...c: (string | false | null | undefined)[]) {
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_4px_16px_-6px_rgb(15_23_42/0.08)] sm:p-6 dark:border-slate-800 dark:bg-slate-900/70 dark:shadow-none", className)}>
+    <section className={cn("min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_4px_16px_-6px_rgb(15_23_42/0.08)] sm:p-6 dark:border-slate-800 dark:bg-slate-900/70 dark:shadow-none", className)}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           {title && <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">{title}</h2>}
@@ -87,7 +87,7 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
   const hasRows = Array.isArray(children) ? children.length > 0 : Boolean(children);
   return (
     <div className="-mx-5 overflow-x-auto sm:-mx-6">
-      <table className="w-full min-w-[640px] text-left text-sm">
+      <table className={cn("w-full text-left text-sm", hasRows && "min-w-[640px]")}>
         <thead className="border-y border-slate-200 bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
           <tr>
             {head.map((h, i) => (

@@ -90,11 +90,11 @@ export async function Shell({ user, nav, children }: { user: CurrentUser; nav: N
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200/70 bg-white/80 px-4 py-3 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <MobileNav items={nav} header={brand} />
-            <div className="md:hidden"><BrandMark href="/dashboard" compact /></div>
+            <div className="hidden shrink-0 min-[480px]:block md:hidden"><BrandMark href="/dashboard" compact /></div>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
             {isSupport && (
               <Link href={user.role === "ADMIN" ? "/admin/chat" : "/finance/chat"} className="relative rounded-xl p-2.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900" aria-label="Chat">
                 <Icon name="chat" />
