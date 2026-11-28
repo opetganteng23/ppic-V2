@@ -72,7 +72,7 @@ npm run dev            # http://localhost:3000
 ## Layanan eksternal (isi di Vercel → Settings → Environment Variables)
 
 Lihat `.env.example`. Minimal untuk production: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`,
-`SESSION_SECRET`, `APP_URL`, `CRON_SECRET`, SMTP, S3/R2. DOKU dan `ANTHROPIC_API_KEY` opsional
+`SESSION_SECRET`, `APP_URL`, `CRON_SECRET`, SMTP. File unggahan disimpan di database (tabel `StoredFile`). DOKU dan `ANTHROPIC_API_KEY` opsional
 (tanpa DOKU hanya transfer manual; tanpa API key chatbot disembunyikan).
 
 ## Pengaturan oleh admin

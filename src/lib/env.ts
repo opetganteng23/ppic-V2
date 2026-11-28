@@ -40,18 +40,6 @@ export const env = {
     };
   },
   // Object storage (S3 / Cloudflare R2)
-  get storageDriver(): "s3" | "local" {
-    return process.env.S3_BUCKET ? "s3" : "local";
-  },
-  s3() {
-    return {
-      bucket: req("S3_BUCKET"),
-      region: process.env.S3_REGION ?? "auto",
-      endpoint: process.env.S3_ENDPOINT,
-      accessKeyId: req("S3_ACCESS_KEY_ID"),
-      secretAccessKey: req("S3_SECRET_ACCESS_KEY"),
-    };
-  },
   // DOKU
   get dokuEnabled() {
     return Boolean(process.env.DOKU_CLIENT_ID && process.env.DOKU_SECRET_KEY);

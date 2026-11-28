@@ -838,3 +838,14 @@ model CompanyInvoice {
   @@index([companyId, status])
   @@index([status, dueAt])
 }
+
+/// Isi file yang diunggah (dokumen, bukti bayar, logo), disimpan langsung di database.
+/// `key` sama dengan storageKey/proofKey di tabel lain. Tidak pernah disajikan langsung,
+/// selalu lewat route /api/files/* yang mengecek otorisasi.
+model StoredFile {
+  key         String   @id
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime @default(now())
+}

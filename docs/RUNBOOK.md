@@ -6,7 +6,7 @@ Panduan menangani deploy dan masalah harian di production. Spesifikasi teknis le
 |---|---|
 | Aplikasi | Vercel (Next.js 16) |
 | Database | Neon PostgreSQL (`DATABASE_URL` pooled, `DATABASE_URL_UNPOOLED` direct) |
-| File (dokumen, bukti bayar, logo) | Cloudflare R2 / AWS S3 (`S3_*`) |
+| File (dokumen, bukti bayar, logo) | Database yang sama, tabel `StoredFile` (maks. 5 MB per file) |
 | Email | SMTP (`SMTP_*`) |
 | Pembayaran online | DOKU Checkout (`DOKU_*`), webhook `/api/payments/doku/notify` |
 | Cron | Vercel Cron → `GET /api/cron/all` setiap hari 23:00 UTC (06:00 WIB) |
@@ -18,7 +18,7 @@ Panduan menangani deploy dan masalah harian di production. Spesifikasi teknis le
 ### 1.1 Deploy pertama
 1. Buat project di Vercel dari repo GitHub `ppic-V2`, branch `main`.
 2. Isi **Settings → Environment Variables** (Production), lihat `.env.example`:
-   - Wajib: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `APP_URL` (domain production, tanpa `/` di akhir), `SESSION_SECRET` (≥ 32 karakter acak), `CRON_SECRET`, `SMTP_*`, `S3_*`.
+   - Wajib: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `APP_URL` (domain production, tanpa `/` di akhir), `SESSION_SECRET` (≥ 32 karakter acak), `CRON_SECRET`, `SMTP_*`.
    - Opsional: `OTP_SECRET`, `DOKU_CLIENT_ID`, `DOKU_SECRET_KEY`, `DOKU_ENV=production`, `BANK_TRANSFER_INFO`, `ANTHROPIC_API_KEY`.
    - Buat secret dengan: `openssl rand -base64 48`.
 3. Pasang migrasi ke database production dari komputer lokal (pakai `DATABASE_URL_UNPOOLED` production):
@@ -42,7 +42,7 @@ Panduan menangani deploy dan masalah harian di production. Spesifikasi teknis le
 ### 1.3 Cek pasca-deploy (5 menit)
 - [ ] Beranda, `/jadwal`, `/login` terbuka tanpa error; Console browser tidak menampilkan error CSP.
 - [ ] Login admin berhasil; dashboard admin menampilkan **cron terakhir** (setelah cron pertama berjalan).
-- [ ] Upload dokumen percobaan berhasil (S3 tersambung).
+- [ ] Upload dokumen percobaan berhasil dan bisa dibuka lagi.
 - [ ] Email OTP diterima (SMTP tersambung).
 - [ ] `https://<domain>/robots.txt` dan `/sitemap.xml` memakai domain production, bukan `localhost`.
 
@@ -123,7 +123,7 @@ Finance memvalidasi di `/finance/payments`. Selama menunggu validasi, slot **tid
 | Satu user perlu dipaksa keluar dari semua perangkat | Akun dicurigai bocor | Nonaktifkan user atau minta ia memakai "Keluar dari semua perangkat" di halaman Akun (menaikkan `sessionVersion`) |
 | OTP/email tidak sampai | Kredensial SMTP salah, kuota habis, atau masuk spam | Cek Vercel Logs (error mailer), uji kredensial SMTP, minta user cek folder spam |
 | "Terlalu banyak percobaan" saat login/OTP | Rate limit (mis. 8 login gagal / 15 menit per akun) | Tunggu 15 menit; bila perlu hapus baris terkait di tabel `RateLimit` |
-| Upload dokumen gagal | `S3_*` salah atau bucket tidak ada | Cek env & izin bucket; uji upload lagi |
+| Upload dokumen gagal | File > 5 MB, format tidak didukung, atau kuota storage database penuh | Cek pesan error; cek pemakaian storage di Neon Console |
 | Chatbot tidak muncul | `ANTHROPIC_API_KEY` kosong | Disengaja bila tanpa key; isi key lalu redeploy |
 | Booking gagal "slot sudah terisi" padahal kalender kosong | Ada `Reservation` aktif yang overlap (termasuk maintenance) | Cek jadwal admin; maintenance yang sudah selesai diakhiri lewat menu Simulator |
 | Halaman error dengan "Kode: …" | Error server | Cari kode (digest) itu di Vercel Logs untuk melihat stack trace |
@@ -151,7 +151,6 @@ Finance memvalidasi di `/finance/payments`. Selama menunggu validasi, slot **tid
 | `SMTP_PASS` | Buat app password baru di penyedia email → ganti di Vercel → redeploy | Email terhenti sampai env diperbarui |
 | `DOKU_SECRET_KEY` | Generate di DOKU Back Office → ganti di Vercel → redeploy | Webhook gagal (401) di sela pergantian; kirim ulang notifikasi bila ada |
 | `ANTHROPIC_API_KEY` | Buat key baru di Anthropic Console → ganti → redeploy | Chatbot mati sementara |
-| `S3_*` | Buat access key baru di R2/S3 → ganti → redeploy → hapus key lama | Upload/unduh gagal di sela pergantian |
 
 - Semua aksi penting (persetujuan, perubahan harga/pengaturan, override instruktur, unduhan laporan, cron) tercatat di **Audit log** (`/admin/logs`), bisa diekspor CSV.
 - Jangan pernah meng-commit `.env.local` atau file berisi secret; `.gitignore` sudah mengabaikan `.env*` (kecuali `.env.example`).
@@ -166,4 +165,4 @@ Finance memvalidasi di `/finance/payments`. Selama menunggu validasi, slot **tid
 | Developer on-call | _isi_ | _isi_ |
 | Finance (validasi & refund) | _isi_ | _isi_ |
 | Akun DOKU | _isi_ | _isi_ |
-| Akun Vercel / Neon / R2 | _isi_ | _isi_ |
+| Akun Vercel / Neon | _isi_ | _isi_ |

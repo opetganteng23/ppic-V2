@@ -1,49 +1,28 @@
 import "server-only";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { env } from "./env";
+import { prisma } from "./prisma";
 
 /**
- * Penyimpanan file privat. Production: S3-compatible (Cloudflare R2 / AWS S3)
- * via S3_* env. Development tanpa S3: folder lokal `.storage/` (diabaikan git).
+ * Penyimpanan file privat di database (tabel StoredFile, kolom bytea).
  * File tidak pernah disajikan langsung — selalu lewat route yang cek otorisasi.
+ * Batas ukuran per file diatur di upload.ts (MAX_UPLOAD_BYTES).
  */
-let s3: S3Client | null = null;
-function client() {
-  const c = env.s3();
-  s3 ??= new S3Client({
-    region: c.region,
-    endpoint: c.endpoint,
-    credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey },
-  });
-  return { s3, bucket: c.bucket };
-}
-
-const LOCAL_ROOT = path.join(process.cwd(), ".storage");
-const safeLocal = (key: string) => {
-  const p = path.join(LOCAL_ROOT, key);
-  if (!p.startsWith(LOCAL_ROOT + path.sep)) throw new Error("Key tidak valid");
-  return p;
-};
-
 export async function putObject(key: string, body: Buffer, contentType: string) {
-  if (env.storageDriver === "s3") {
-    const { s3, bucket } = client();
-    await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }));
-    return;
-  }
-  if (env.isProd && process.env.VERCEL) throw new Error("Object storage (S3_*) wajib diset di Vercel");
-  const p = safeLocal(key);
-  await mkdir(path.dirname(p), { recursive: true });
-  await writeFile(p, body);
+  await prisma.storedFile.upsert({
+    where: { key },
+    update: { data: new Uint8Array(body), contentType, size: body.length },
+    create: { key, data: new Uint8Array(body), contentType, size: body.length },
+  });
 }
+
+// File lama hasil development sebelum pindah ke database ada di folder `.storage/`.
+const LEGACY_ROOT = path.join(process.cwd(), ".storage");
 
 export async function getObject(key: string): Promise<Buffer> {
-  if (env.storageDriver === "s3") {
-    const { s3, bucket } = client();
-    const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-    return Buffer.from(await res.Body!.transformToByteArray());
-  }
-  return readFile(safeLocal(key));
+  const row = await prisma.storedFile.findUnique({ where: { key }, select: { data: true } });
+  if (row) return Buffer.from(row.data);
+  const p = path.join(LEGACY_ROOT, key);
+  if (!p.startsWith(LEGACY_ROOT + path.sep)) throw new Error("Key tidak valid");
+  return readFile(p);
 }

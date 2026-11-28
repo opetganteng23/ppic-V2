@@ -45,7 +45,7 @@ Monolit Next.js di Vercel: halaman Server Component + Server Actions untuk mutas
 | Database | PostgreSQL (Neon) + Prisma 7.10 | `@prisma/adapter-pg`; client di `src/generated/prisma` |
 | Validasi | Zod 4 | helper di `src/lib/form.ts` |
 | Auth | `jose` (JWT HS256), `bcryptjs` | cookie httpOnly `ppic_session`, TTL 8 jam |
-| Storage file | S3-compatible (Cloudflare R2 / AWS S3) | fallback lokal `.storage/` saat development |
+| Storage file | PostgreSQL (tabel `StoredFile`, kolom `bytea`) | maks. 5 MB per file; file dev lama di `.storage/` tetap terbaca |
 | Email | Nodemailer (SMTP) | OTP, notifikasi, pengingat |
 | Pembayaran | DOKU Checkout, transfer manual, QRIS | webhook `/api/payments/doku/notify` |
 | AI | `@anthropic-ai/sdk` | chatbot disembunyikan bila `ANTHROPIC_API_KEY` kosong |
@@ -286,7 +286,6 @@ Vercel Cron memanggil `/api/cron/all` setiap hari pukul 23:00 UTC (06:00 WIB) de
 | `APP_URL` | Ya | URL publik aplikasi |
 | `CRON_SECRET` | Ya | Auth endpoint cron |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Ya | Email |
-| `S3_*` (region, endpoint, bucket, kredensial) | Ya | Storage file |
 | `DOKU_CLIENT_ID`, `DOKU_SECRET_KEY`, `DOKU_ENV` | Opsional | Tanpa ini hanya transfer manual |
 | `BANK_TRANSFER_INFO` | Opsional | Info rekening transfer |
 | `ANTHROPIC_API_KEY` | Opsional | Tanpa ini chatbot disembunyikan |
@@ -314,7 +313,7 @@ npm run dev          # http://localhost:3000
 | `db:seed`, `db:check`, `db:studio` | Seed, cek kesehatan DB, GUI |
 
 ### Deployment
-- Vercel (env diisi di Settings → Environment Variables), database Neon, storage R2/S3.
+- Vercel (env diisi di Settings → Environment Variables), database Neon (termasuk file unggahan).
 - Jalankan `npm run db:migrate` terhadap `DATABASE_URL_UNPOOLED` sebelum/saat rilis yang mengubah skema.
 
 ### Testing
