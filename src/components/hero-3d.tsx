@@ -38,7 +38,10 @@ export function Hero3D({ className }: { className?: string }) {
     let disposed = false;
     let cleanup = () => {};
 
-    (async () => {
+    // Tunda globe sampai browser senggang supaya konten halaman tampil dulu.
+    const idle = (cb: () => void) =>
+      typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300);
+    idle(async () => {
       const [THREE, topo, geo, landData] = await Promise.all([
         import("three"),
         import("topojson-client"),
@@ -97,7 +100,7 @@ export function Hero3D({ className }: { className?: string }) {
       const topology = ((landData as any).default ?? landData) as any;
       const land = topo.feature(topology, topology.objects.land);
       const landPts: number[] = [];
-      const step = 1.5;
+      const step = 2;
       for (let lat = -84; lat <= 84; lat += step) {
         const n = Math.max(1, Math.round((360 / step) * Math.cos((lat * Math.PI) / 180)));
         for (let i = 0; i < n; i++) {
@@ -110,7 +113,7 @@ export function Hero3D({ className }: { className?: string }) {
       }
       const landGeo = new THREE.BufferGeometry();
       landGeo.setAttribute("position", new THREE.Float32BufferAttribute(landPts, 3));
-      globe.add(new THREE.Points(landGeo, new THREE.PointsMaterial({ color: 0x1744b0, size: 0.035, sizeAttenuation: true })));
+      globe.add(new THREE.Points(landGeo, new THREE.PointsMaterial({ color: 0x1744b0, size: 0.045, sizeAttenuation: true })));
 
       // Bandara + rute dari PPI Curug
       const home = AIRPORTS.find((a) => a.home)!;
@@ -274,7 +277,7 @@ export function Hero3D({ className }: { className?: string }) {
         renderer.dispose();
         canvas.remove();
       };
-    })();
+    });
 
     return () => {
       disposed = true;

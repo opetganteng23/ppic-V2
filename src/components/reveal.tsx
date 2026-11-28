@@ -2,16 +2,20 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-/** Animasi muncul saat elemen masuk layar (sekali). */
+/**
+ * Animasi muncul saat elemen masuk layar (sekali).
+ * Konten SELALU terlihat dari HTML server; hanya elemen yang masih di bawah layar saat
+ * JavaScript siap yang "dipersenjatai" (disembunyikan) lalu dianimasikan ketika di-scroll.
+ * Jadi konten tidak pernah menunggu JavaScript untuk tampil.
+ */
 export function Reveal({ children, delay = 0, className, as: Tag = "div" }: { children: ReactNode; delay?: number; className?: string; as?: "div" | "section" | "li" }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") {
-      el.classList.add("is-visible");
-      return;
-    }
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    // Sudah terlihat di layar → biarkan apa adanya (tanpa kedip).
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    el.dataset.reveal = "armed";
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries)
