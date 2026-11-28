@@ -26,8 +26,12 @@ export function ConfirmGuard() {
         confirmed.current.delete(form);
         return;
       }
-      // React memasang action "javascript:…" pada form yang memakai server action.
-      const isServerAction = (form.getAttribute("action") ?? "").startsWith("javascript:");
+      // Form server action punya dua bentuk: hasil render server (method POST + input tersembunyi "$ACTION…")
+      // dan hasil render client (action "javascript:…"). Keduanya harus dikenali.
+      const isServerAction =
+        (form.getAttribute("action") ?? "").startsWith("javascript:") ||
+        form.getAttribute("method")?.toLowerCase() === "post" ||
+        form.querySelector('input[name^="$ACTION"]') !== null;
       if (!isServerAction || form.hasAttribute("data-no-confirm")) return;
 
       e.preventDefault();
