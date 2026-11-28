@@ -3,13 +3,34 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Adegan 3D tenang untuk hero: bola dunia garis lintang/bujur, cincin rute, dan pesawat low-poly
- * yang mengorbit perlahan. three.js dimuat terpisah (lazy) agar halaman tetap cepat.
- * Bila pengguna memilih "kurangi gerakan", adegan dirender diam satu frame.
+ * Globe interaktif untuk hero: benua dari titik-titik (data world-atlas), bisa diputar dengan
+ * drag/sentuh, dan titik bandara bisa diklik untuk melihat keterangannya.
+ * three.js + data peta dimuat terpisah (lazy) agar halaman tetap cepat.
+ * Bila pengguna memilih "kurangi gerakan", globe tidak berputar sendiri.
  */
+
+type Airport = { code: string; name: string; note: string; lat: number; lon: number; home?: boolean };
+
+const AIRPORTS: Airport[] = [
+  { code: "PPI", name: "PPI Curug, Tangerang", note: "Pusat simulator Boeing & Airbus", lat: -6.29, lon: 106.57, home: true },
+  { code: "SIN", name: "Singapura", note: "Changi Airport", lat: 1.36, lon: 103.99 },
+  { code: "KUL", name: "Kuala Lumpur", note: "KLIA", lat: 2.74, lon: 101.71 },
+  { code: "DPS", name: "Bali", note: "I Gusti Ngurah Rai", lat: -8.75, lon: 115.17 },
+  { code: "UPG", name: "Makassar", note: "Sultan Hasanuddin", lat: -5.06, lon: 119.55 },
+  { code: "MNL", name: "Manila", note: "Ninoy Aquino", lat: 14.51, lon: 121.02 },
+  { code: "HND", name: "Tokyo", note: "Haneda", lat: 35.55, lon: 139.78 },
+  { code: "DXB", name: "Dubai", note: "Dubai International", lat: 25.25, lon: 55.36 },
+  { code: "TLS", name: "Toulouse", note: "Kantor pusat Airbus", lat: 43.63, lon: 1.37 },
+  { code: "LHR", name: "London", note: "Heathrow", lat: 51.47, lon: -0.45 },
+  { code: "JFK", name: "New York", note: "John F. Kennedy", lat: 40.64, lon: -73.78 },
+  { code: "SEA", name: "Seattle", note: "Pabrik Boeing (Everett)", lat: 47.45, lon: -122.31 },
+];
+
 export function Hero3D({ className }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const [selected, setSelected] = useState<Airport | null>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const host = ref.current;
@@ -18,7 +39,12 @@ export function Hero3D({ className }: { className?: string }) {
     let cleanup = () => {};
 
     (async () => {
-      const THREE = await import("three");
+      const [THREE, topo, geo, landData] = await Promise.all([
+        import("three"),
+        import("topojson-client"),
+        import("d3-geo"),
+        import("world-atlas/land-110m.json"),
+      ]);
       if (disposed) return;
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let renderer: InstanceType<typeof THREE.WebGLRenderer>;
@@ -29,101 +55,99 @@ export function Hero3D({ className }: { className?: string }) {
       }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       host.appendChild(renderer.domElement);
-      renderer.domElement.style.width = "100%";
-      renderer.domElement.style.height = "100%";
+      const canvas = renderer.domElement;
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      canvas.style.cursor = "grab";
+      canvas.style.touchAction = "pan-y";
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-      camera.position.set(0, 0.35, 9);
-      camera.lookAt(0, 0, 0);
+      camera.position.set(0, 0, 9);
 
-      scene.add(new THREE.AmbientLight(0xffffff, 1.2));
-      const key = new THREE.DirectionalLight(0xffffff, 1.6);
+      scene.add(new THREE.AmbientLight(0xffffff, 1.3));
+      const key = new THREE.DirectionalLight(0xffffff, 1.4);
       key.position.set(4, 5, 6);
       scene.add(key);
-      const rim = new THREE.PointLight(0xf5994a, 14, 20);
-      rim.position.set(-4, -1, 2);
-      scene.add(rim);
 
-      const world = new THREE.Group();
-      scene.add(world);
+      const R = 2.3;
+      const toVec = (lat: number, lon: number, r = R) => {
+        const la = (lat * Math.PI) / 180;
+        const lo = (lon * Math.PI) / 180;
+        return new THREE.Vector3(r * Math.cos(la) * Math.cos(lo), r * Math.sin(la), -r * Math.cos(la) * Math.sin(lo));
+      };
 
-      // Bola dunia: inti biru gelap + garis lintang/bujur
-      const R = 1.9;
-      world.add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.985, 48, 32), new THREE.MeshPhongMaterial({ color: 0xd9e8ff, transparent: true, opacity: 0.55, shininess: 60 })));
-      const lineMat = new THREE.LineBasicMaterial({ color: 0x3373f2, transparent: true, opacity: 0.4 });
+      const globe = new THREE.Group();
+      scene.add(globe);
+
+      // Bola dasar + garis lintang/bujur tipis
+      globe.add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.99, 64, 48), new THREE.MeshPhongMaterial({ color: 0xeaf2ff, transparent: true, opacity: 0.9, shininess: 40 })));
+      const gridMat = new THREE.LineBasicMaterial({ color: 0x3373f2, transparent: true, opacity: 0.12 });
       for (let lat = -60; lat <= 60; lat += 30) {
-        const r = R * Math.cos((lat * Math.PI) / 180);
-        const y = R * Math.sin((lat * Math.PI) / 180);
-        const pts = Array.from({ length: 97 }, (_, i) => new THREE.Vector3(r * Math.cos((i / 96) * Math.PI * 2), y, r * Math.sin((i / 96) * Math.PI * 2)));
-        world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
+        const pts = Array.from({ length: 121 }, (_, i) => toVec(lat, (i / 120) * 360, R * 1.001));
+        globe.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridMat));
       }
-      for (let lon = 0; lon < 180; lon += 30) {
-        const pts = Array.from({ length: 97 }, (_, i) => {
-          const t = (i / 96) * Math.PI * 2;
-          return new THREE.Vector3(R * Math.cos(t) * Math.cos((lon * Math.PI) / 180), R * Math.sin(t), R * Math.cos(t) * Math.sin((lon * Math.PI) / 180));
-        });
-        world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
+      for (let lon = 0; lon < 360; lon += 30) {
+        const pts = Array.from({ length: 61 }, (_, i) => toVec(-90 + (i / 60) * 180, lon, R * 1.001));
+        globe.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridMat));
       }
-      // Titik-titik bandara
-      const dotGeo = new THREE.SphereGeometry(0.035, 8, 8);
-      const dotMat = new THREE.MeshBasicMaterial({ color: 0xf5994a });
-      [[-6, 106], [1, 104], [-8, 115], [3, 101], [-5, 120], [14, 121], [35, 139], [25, 55], [51, 0], [40, -74]].forEach(([la, lo]) => {
-        const phi = ((90 - la) * Math.PI) / 180;
-        const th = ((lo + 180) * Math.PI) / 180;
-        const d = new THREE.Mesh(dotGeo, dotMat);
-        d.position.set(-R * Math.sin(phi) * Math.cos(th), R * Math.cos(phi), R * Math.sin(phi) * Math.sin(th));
-        world.add(d);
+
+      // Benua: titik-titik pada grid luas-sama yang jatuh di daratan
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const topology = ((landData as any).default ?? landData) as any;
+      const land = topo.feature(topology, topology.objects.land);
+      const landPts: number[] = [];
+      const step = 1.5;
+      for (let lat = -84; lat <= 84; lat += step) {
+        const n = Math.max(1, Math.round((360 / step) * Math.cos((lat * Math.PI) / 180)));
+        for (let i = 0; i < n; i++) {
+          const lon = -180 + (i / n) * 360;
+          if (geo.geoContains(land, [lon, lat])) {
+            const v = toVec(lat, lon, R * 1.004);
+            landPts.push(v.x, v.y, v.z);
+          }
+        }
+      }
+      const landGeo = new THREE.BufferGeometry();
+      landGeo.setAttribute("position", new THREE.Float32BufferAttribute(landPts, 3));
+      globe.add(new THREE.Points(landGeo, new THREE.PointsMaterial({ color: 0x1744b0, size: 0.035, sizeAttenuation: true })));
+
+      // Bandara + rute dari PPI Curug
+      const home = AIRPORTS.find((a) => a.home)!;
+      const markers: InstanceType<typeof THREE.Mesh>[] = [];
+      const dotGeo = new THREE.SphereGeometry(0.055, 14, 14);
+      const hitGeo = new THREE.SphereGeometry(0.16, 8, 8);
+      const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+      const pulses: { mesh: InstanceType<typeof THREE.Mesh>; phase: number }[] = [];
+      AIRPORTS.forEach((ap, idx) => {
+        const p = toVec(ap.lat, ap.lon, R * 1.01);
+        const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: ap.home ? 0xf5994a : 0x2563eb }));
+        dot.position.copy(p);
+        if (ap.home) dot.scale.setScalar(1.6);
+        globe.add(dot);
+        const hit = new THREE.Mesh(hitGeo, hitMat);
+        hit.position.copy(p);
+        hit.userData.airport = ap;
+        globe.add(hit);
+        markers.push(hit);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.09, 32), new THREE.MeshBasicMaterial({ color: ap.home ? 0xf5994a : 0x2563eb, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+        ring.position.copy(p);
+        ring.lookAt(p.clone().multiplyScalar(2));
+        globe.add(ring);
+        pulses.push({ mesh: ring, phase: idx * 0.37 });
+        if (!ap.home) {
+          const a = toVec(home.lat, home.lon);
+          const b = toVec(ap.lat, ap.lon);
+          const mid = a.clone().add(b).multiplyScalar(0.5);
+          mid.setLength(R + a.distanceTo(b) * 0.35);
+          const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+          globe.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(64)), new THREE.LineBasicMaterial({ color: 0xf5994a, transparent: true, opacity: 0.55 })));
+        }
       });
 
-      // Cincin rute miring
-      const orbit = new THREE.Group();
-      orbit.rotation.set(0.35, 0, -0.22);
-      scene.add(orbit);
-      const ringR = 2.75;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(ringR, 0.006, 8, 180), new THREE.MeshBasicMaterial({ color: 0x5996fb, transparent: true, opacity: 0.45 }));
-      ring.rotation.x = Math.PI / 2;
-      orbit.add(ring);
-
-      // Pesawat low-poly
-      const plane = new THREE.Group();
-      const white = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.25, roughness: 0.35, flatShading: true });
-      const blue = new THREE.MeshStandardMaterial({ color: 0x1744b0, metalness: 0.2, roughness: 0.4, flatShading: true });
-      const orange = new THREE.MeshStandardMaterial({ color: 0xf5994a, metalness: 0.1, roughness: 0.5, flatShading: true });
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.62, 6, 10), white);
-      body.rotation.z = Math.PI / 2;
-      plane.add(body);
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.14, 10), blue);
-      nose.rotation.z = -Math.PI / 2;
-      nose.position.x = 0.44;
-      plane.add(nose);
-      const wingShape = new THREE.Shape();
-      wingShape.moveTo(0.08, 0);
-      wingShape.lineTo(-0.12, 0.52);
-      wingShape.lineTo(-0.22, 0.52);
-      wingShape.lineTo(-0.12, 0);
-      const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.018, bevelEnabled: false });
-      const wingR = new THREE.Mesh(wingGeo, blue);
-      wingR.rotation.x = Math.PI / 2;
-      plane.add(wingR);
-      const wingL = wingR.clone();
-      wingL.rotation.x = -Math.PI / 2;
-      plane.add(wingL);
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.015), orange);
-      tail.position.set(-0.36, 0.11, 0);
-      tail.rotation.z = 0.35;
-      plane.add(tail);
-      const stab = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.012, 0.32), blue);
-      stab.position.set(-0.36, 0.02, 0);
-      plane.add(stab);
-      plane.scale.setScalar(1.25);
-      orbit.add(plane);
-
-      // Jejak (contrail) di belakang pesawat
-      const trailN = 40;
-      const trailGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: trailN }, () => new THREE.Vector3()));
-      const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xf5994a, transparent: true, opacity: 0.6 }));
-      orbit.add(trail);
+      // Hadapkan Indonesia ke kamera
+      const rot = { x: 0.15, y: (-90 - home.lon) * (Math.PI / 180) };
+      const vel = { x: 0, y: 0 };
 
       const resize = () => {
         const w = host.clientWidth || 1;
@@ -136,56 +160,119 @@ export function Hero3D({ className }: { className?: string }) {
       const ro = new ResizeObserver(resize);
       ro.observe(host);
 
-      let mx = 0;
-      let my = 0;
-      const onMove = (e: PointerEvent) => {
-        mx = (e.clientX / window.innerWidth - 0.5) * 2;
-        my = (e.clientY / window.innerHeight - 0.5) * 2;
+      // Interaksi: drag untuk memutar, klik titik bandara untuk keterangan
+      const ray = new THREE.Raycaster();
+      const ndc = new THREE.Vector2();
+      let dragging = false;
+      let moved = 0;
+      let lastX = 0;
+      let lastY = 0;
+      let idleUntil = 0;
+      let selectedHit: InstanceType<typeof THREE.Mesh> | null = null;
+
+      const pick = (e: PointerEvent) => {
+        const r = canvas.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        const hits = ray.intersectObjects(markers, false);
+        if (!hits.length) return null;
+        // abaikan titik di sisi belakang bola
+        const wp = hits[0].object.getWorldPosition(new THREE.Vector3());
+        return wp.z > 0 ? (hits[0].object as InstanceType<typeof THREE.Mesh>) : null;
       };
-      window.addEventListener("pointermove", onMove, { passive: true });
+      const onDown = (e: PointerEvent) => {
+        dragging = true;
+        moved = 0;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+        canvas.style.cursor = "grabbing";
+      };
+      const onMove = (e: PointerEvent) => {
+        if (dragging) {
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          moved += Math.abs(dx) + Math.abs(dy);
+          lastX = e.clientX;
+          lastY = e.clientY;
+          vel.y = dx * 0.005;
+          vel.x = dy * 0.005;
+          rot.y += vel.y;
+          rot.x = Math.max(-1.1, Math.min(1.1, rot.x + vel.x));
+          idleUntil = performance.now() + 3000;
+        } else {
+          canvas.style.cursor = pick(e) ? "pointer" : "grab";
+        }
+      };
+      const onUp = (e: PointerEvent) => {
+        dragging = false;
+        canvas.style.cursor = "grab";
+        if (moved < 6) {
+          const hit = pick(e);
+          selectedHit = hit;
+          setSelected(hit ? (hit.userData.airport as Airport) : null);
+          if (hit) idleUntil = performance.now() + 6000;
+        }
+      };
+      canvas.addEventListener("pointerdown", onDown);
+      canvas.addEventListener("pointermove", onMove);
+      canvas.addEventListener("pointerup", onUp);
 
       let visible = true;
       const io = new IntersectionObserver(([en]) => (visible = en.isIntersecting));
       io.observe(host);
 
       const clock = new THREE.Clock();
+      const tmp = new THREE.Vector3();
       let raf = 0;
       const frame = () => {
-        const t = reduce ? 1.2 : clock.getElapsedTime();
-        world.rotation.y = t * 0.08;
-        const a = t * 0.32;
-        plane.position.set(Math.cos(a) * ringR, Math.sin(t * 0.9) * 0.05, -Math.sin(a) * ringR);
-        plane.rotation.set(0.12 + Math.sin(t * 0.7) * 0.05, a + Math.PI / 2, 0.18);
-        const pos = trailGeo.attributes.position as InstanceType<typeof THREE.BufferAttribute>;
-        for (let i = 0; i < trailN; i++) {
-          const b = a - (i + 2) * 0.022;
-          pos.setXYZ(i, Math.cos(b) * ringR, Math.sin((t - i * 0.02) * 0.9) * 0.05, -Math.sin(b) * ringR);
+        const t = clock.getElapsedTime();
+        if (!dragging) {
+          vel.x *= 0.92;
+          vel.y *= 0.92;
+          rot.y += vel.y;
+          rot.x = Math.max(-1.1, Math.min(1.1, rot.x + vel.x));
+          if (!reduce && performance.now() > idleUntil) rot.y += 0.0012;
         }
-        pos.needsUpdate = true;
-        scene.rotation.y += (mx * 0.18 - scene.rotation.y) * 0.03;
-        scene.rotation.x += (my * 0.08 - scene.rotation.x) * 0.03;
+        globe.rotation.set(rot.x, rot.y, 0);
+        for (const p of pulses) {
+          const k = ((t * 0.6 + p.phase) % 1);
+          p.mesh.scale.setScalar(1 + k * 2.2);
+          (p.mesh.material as InstanceType<typeof THREE.MeshBasicMaterial>).opacity = 0.7 * (1 - k);
+        }
+        // posisikan kartu keterangan di atas titik terpilih
+        const tip = tipRef.current;
+        if (tip && selectedHit) {
+          selectedHit.getWorldPosition(tmp);
+          const front = tmp.z > 0;
+          tmp.project(camera);
+          tip.style.left = `${((tmp.x + 1) / 2) * host.clientWidth}px`;
+          tip.style.top = `${((1 - tmp.y) / 2) * host.clientHeight}px`;
+          tip.style.opacity = front ? "1" : "0";
+        }
         renderer.render(scene, camera);
-        if (!reduce) raf = requestAnimationFrame(loop);
       };
       const loop = () => {
         if (visible && !document.hidden) frame();
-        else raf = requestAnimationFrame(loop);
+        raf = requestAnimationFrame(loop);
       };
-      frame();
+      loop();
       setReady(true);
 
       cleanup = () => {
         cancelAnimationFrame(raf);
         ro.disconnect();
         io.disconnect();
-        window.removeEventListener("pointermove", onMove);
+        canvas.removeEventListener("pointerdown", onDown);
+        canvas.removeEventListener("pointermove", onMove);
+        canvas.removeEventListener("pointerup", onUp);
         scene.traverse((o) => {
           const m = o as unknown as { geometry?: { dispose(): void }; material?: { dispose(): void } };
           m.geometry?.dispose();
           m.material?.dispose();
         });
         renderer.dispose();
-        renderer.domElement.remove();
+        canvas.remove();
       };
     })();
 
@@ -195,5 +282,21 @@ export function Hero3D({ className }: { className?: string }) {
     };
   }, []);
 
-  return <div ref={ref} aria-hidden="true" className={`${className ?? ""} transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`} />;
+  return (
+    <div ref={ref} className={`${className ?? ""} transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`}>
+      <div
+        ref={tipRef}
+        role="status"
+        className={`pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+14px)] whitespace-nowrap rounded-xl bg-white/95 px-3 py-2 text-left shadow-lg ring-1 ring-slate-200 transition-opacity ${selected ? "" : "hidden"}`}
+      >
+        {selected && (
+          <>
+            <div className="text-xs font-bold tracking-wider text-brand-700">{selected.code}</div>
+            <div className="text-sm font-semibold text-slate-900">{selected.name}</div>
+            <div className="text-xs text-slate-500">{selected.note}</div>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
