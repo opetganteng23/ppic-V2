@@ -1,0 +1,840 @@
+// PPI Curug Simulator Booking — skema PostgreSQL (rebuild v2)
+//
+// Prinsip utama:
+// - Ketersediaan slot TIDAK disimpan sebagai status. Slot dianggap terisi
+//   hanya jika ada baris `Reservation` aktif (releasedAt IS NULL) yang
+//   menutupi rentang waktunya. Memindah/membatalkan booking = melepas
+//   reservasi lama (set releasedAt) dan membuat yang baru dalam satu transaksi.
+// - Bentrok jadwal ditolak oleh database lewat exclusion constraint
+//   (btree_gist) yang ditambahkan dengan SQL manual di migrasi pertama:
+//     * Reservation: (simulatorId, seat, rentang waktu) tidak boleh overlap
+//     * InstructorBlock: (instructorId, rentang waktu) tidak boleh overlap
+// - Semua waktu disimpan dalam UTC (Prisma DateTime); tampilan memakai WIB.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enum ─────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+  FINANCE
+  INSTRUCTOR
+  REPORT
+}
+
+enum RegistrationType {
+  PERSONAL
+  COMPANY
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DocumentType {
+  LICENSE
+  MEDICAL
+  ID // KTP (WNI); syarat "ID" juga terpenuhi oleh PASSPORT
+  LOGBOOK
+  PHOTO
+  CV
+  PASSPORT
+  EMPLOYEE_ID // ID card karyawan (peserta dari perusahaan)
+  NOMINATION_LETTER // surat penugasan/nominasi dari perusahaan
+  TYPE_RATING
+  ELP // English language proficiency
+  VISA // visa/KITAS untuk WNA
+  NPWP
+}
+
+enum SimulatorCategory {
+  AIRBUS
+  BOEING
+}
+
+enum DeviceType {
+  FFS
+  FTD
+}
+
+enum LeaseType {
+  WET
+  DRY
+}
+
+enum BookingStatus {
+  DRAFT // belum disubmit, belum memegang slot
+  PENDING_REVIEW // menunggu verifikasi admin (dokumen benar-benar dicek)
+  WAIT_PAYMENT // slot ditahan sampai Payment.expiresAt
+  PAYMENT_VALIDATION // bukti transfer menunggu finance
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  REJECTED
+  EXPIRED // tidak dibayar sampai batas waktu, slot dilepas
+}
+
+enum ReservationKind {
+  BOOKING
+  MAINTENANCE // downtime simulator, mengunci semua kursi
+}
+
+enum ReleaseReason {
+  CANCELLED
+  RESCHEDULED
+  EXPIRED
+  REJECTED
+  MAINTENANCE_ENDED
+}
+
+enum InstructorBlockKind {
+  ASSIGNMENT // ditugaskan ke booking
+  UNAVAILABLE // cuti / tidak tersedia
+}
+
+enum PaymentMethod {
+  DOKU
+  TRANSFER
+  QRIS
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING_VALIDATION
+  PAID
+  REJECTED
+  EXPIRED
+  REFUNDED
+}
+
+enum LegalDocType {
+  PKS
+  BERITA_ACARA
+}
+
+enum LegalDocStatus {
+  DRAFT
+  ISSUED
+}
+
+enum PaymentKind {
+  FULL
+  DEPOSIT // uang muka (DP)
+  BALANCE // pelunasan
+}
+
+enum CompanyKind {
+  AIRLINE // maskapai
+  ATO // sekolah penerbangan / approved training organization
+  OTHER
+}
+
+enum CompanyStatus {
+  DRAFT // dokumen belum lengkap / belum diajukan
+  PENDING // diajukan, menunggu verifikasi admin
+  APPROVED
+  REJECTED // perlu perbaikan dokumen
+}
+
+enum BillingMode {
+  PREPAID
+  INVOICE
+}
+
+enum BillingCycle {
+  MONTHLY // invoice gabungan per bulan
+  PER_BOOKING // satu invoice per booking saat terkonfirmasi
+}
+
+enum CompanyInvoiceStatus {
+  ISSUED // terbit, belum dibayar (lewat jatuh tempo = overdue, dihitung)
+  PENDING_VALIDATION // bukti transfer menunggu validasi finance
+  PAID
+  VOID // dibatalkan finance; booking kembali "belum ditagih"
+}
+
+enum CompanyRole {
+  MANAGER // boleh booking atas nama anggota & melihat kuota
+  MEMBER
+}
+
+enum WaitlistStatus {
+  WAITING
+  OFFERED
+  BOOKED
+  CANCELLED
+  EXPIRED
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  PAID
+  REJECTED
+}
+
+enum OtpPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+// ───────────────────────────── Akun ─────────────────────────────
+
+model User {
+  id              String       @id @default(cuid())
+  username        String       @unique
+  email           String       @unique
+  emailVerifiedAt DateTime?
+  passwordHash    String
+  role            Role         @default(USER)
+  isActive        Boolean      @default(true)
+  /// Dinaikkan saat logout-semua / ganti password / nonaktif → sesi lama ditolak.
+  sessionVersion  Int          @default(0)
+  companyId       String?
+  companyRole     CompanyRole?
+  lastLoginAt     DateTime?
+  lastLoginIp     String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  profile           Profile?
+  otpCodes          OtpCode[]
+  bookings          Booking[]          @relation("BookingUser")
+  createdBookings   Booking[]          @relation("BookingCreatedBy")
+  instructorBlocks  InstructorBlock[]
+  logbookEntries    LogbookEntry[]
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+  reviewedDocs      Document[]         @relation("DocumentReviewer")
+  supportThreads    SupportThread[]
+  instructorSetting InstructorSetting?
+  supportMessages   SupportMessage[]
+  reviewedProfiles  Profile[]          @relation("ProfileReviewer")
+  validatedPays     Payment[]          @relation("PaymentValidator")
+  company           Company?           @relation(fields: [companyId], references: [id])
+  waitlist          WaitlistEntry[]
+  refundsHandled    Refund[]           @relation("RefundProcessor")
+  chatMessages      ChatMessage[]
+}
+
+model Profile {
+  id               String             @id @default(cuid())
+  userId           String             @unique
+  registrationType RegistrationType   @default(PERSONAL)
+  fullName         String
+  phone            String?
+  companyName      String?
+  npwp             String?
+  ktpNumber        String?
+  licenseNo        String?
+  flightHours      Int?
+  /// Type rating pilot (opsional), mis. "B737, A320". Tampil di kartu chat admin.
+  typeRating       String?
+  status           VerificationStatus @default(PENDING)
+  reviewedById     String?
+  reviewedAt       DateTime?
+  reviewNote       String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User?      @relation("ProfileReviewer", fields: [reviewedById], references: [id])
+  documents  Document[]
+}
+
+/// Dokumen pendukung. File disimpan di object storage (storageKey), bukan di DB/disk.
+/// expiresAt dipakai untuk pelacakan kedaluwarsa License/Medical (reminder & blokir booking).
+model Document {
+  id             String             @id @default(cuid())
+  profileId      String
+  type           DocumentType
+  documentNumber String?
+  issuedAt       DateTime?          @db.Date
+  expiresAt      DateTime?          @db.Date
+  storageKey     String
+  fileName       String
+  mimeType       String
+  sizeBytes      Int
+  sha256         String
+  status         VerificationStatus @default(PENDING)
+  reviewedById   String?
+  reviewedAt     DateTime?
+  reviewNote     String?
+  supersededAt   DateTime? // terisi saat diganti unggahan baru
+  createdAt      DateTime           @default(now())
+
+  profile    Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  reviewedBy User?   @relation("DocumentReviewer", fields: [reviewedById], references: [id])
+
+  @@index([profileId, type])
+  @@index([expiresAt])
+}
+
+model OtpCode {
+  id         String     @id @default(cuid())
+  userId     String
+  purpose    OtpPurpose
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int        @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+}
+
+// ─────────────────────── Simulator & jadwal ───────────────────────
+
+model Simulator {
+  id             String            @id @default(cuid())
+  code           String            @unique // mis. "A320-FFS-1"
+  name           String
+  category       SimulatorCategory
+  deviceType     DeviceType
+  /// Jumlah kursi peserta per sesi (pengganti maxParticipants lama).
+  seatCount      Int               @default(2)
+  /// Tarif dry lease per jam (IDR) untuk simulator ini.
+  dryRatePerHour Int               @default(0)
+  isActive       Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  bookings     Booking[]
+  reservations Reservation[]
+
+  @@unique([category, name])
+  @@index([category, deviceType])
+}
+
+/// Satu baris = satu kursi simulator yang dipegang pada rentang [startAt, endAt).
+/// Booking 2 orang / DRY lease / maintenance = beberapa baris (satu per kursi).
+/// Exclusion constraint "Reservation_no_overlap" (SQL manual) menolak overlap
+/// untuk (simulatorId, seat) selama releasedAt IS NULL.
+model Reservation {
+  id            String          @id @default(cuid())
+  simulatorId   String
+  seat          Int
+  startAt       DateTime
+  endAt         DateTime
+  kind          ReservationKind @default(BOOKING)
+  bookingId     String?
+  note          String?
+  releasedAt    DateTime?
+  releaseReason ReleaseReason?
+  createdAt     DateTime        @default(now())
+
+  simulator Simulator @relation(fields: [simulatorId], references: [id])
+  booking   Booking?  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([simulatorId, startAt, endAt])
+  @@index([bookingId])
+}
+
+/// Jadwal instruktur. Exclusion constraint "InstructorBlock_no_overlap"
+/// menolak instruktur ditugaskan/tidak-tersedia di dua tempat sekaligus.
+model InstructorBlock {
+  id           String              @id @default(cuid())
+  instructorId String
+  kind         InstructorBlockKind
+  startAt      DateTime
+  endAt        DateTime
+  bookingId    String?
+  note         String?
+  /// Penugasan dikonfirmasi instruktur (null = menunggu konfirmasi). Menolak = block dilepas.
+  acceptedAt   DateTime?
+  releasedAt   DateTime?
+  createdAt    DateTime            @default(now())
+
+  instructor User     @relation(fields: [instructorId], references: [id])
+  booking    Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([instructorId, startAt])
+  @@index([bookingId])
+}
+
+// ─────────────────────────── Booking ───────────────────────────
+
+model Booking {
+  id             String        @id @default(cuid())
+  code           String        @unique // nomor booking yang tampil ke user
+  userId         String
+  createdById    String // user sendiri atau staff (admin/instruktur)
+  simulatorId    String
+  leaseType      LeaseType
+  /// Program wet lease (PPC, Initial Type Rating, ...). Wajib untuk WET.
+  programId      String?
+  personCount    Int           @default(1)
+  pilotName      String?
+  startAt        DateTime
+  endAt          DateTime
+  status         BookingStatus @default(DRAFT)
+  priceAmount    Int? // IDR total setelah diskon, dihitung saat submit
+  discountCode   String?
+  discountAmount Int           @default(0)
+  /// PPN saat booking dibuat (snapshot dari Pengaturan, supaya perubahan tarif tidak mengubah invoice lama).
+  taxPercent     Int           @default(0)
+  /// true = harga sudah termasuk PPN; false = PPN ditambahkan di atas harga.
+  taxIncluded    Boolean       @default(true)
+  companyId      String? // booking atas nama perusahaan
+  /// true = tidak bayar di depan; masuk invoice perusahaan (Company.billingMode INVOICE).
+  billedToCompany  Boolean @default(false)
+  companyInvoiceId String?
+  notes          String?
+  cancelReason   String?
+  /// Batas waktu reservasi ditahan (PENDING_REVIEW / WAIT_PAYMENT). Lewat → EXPIRED.
+  holdExpiresAt  DateTime?
+  submittedAt    DateTime?
+  confirmedAt    DateTime?
+  cancelledAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  user             User              @relation("BookingUser", fields: [userId], references: [id])
+  createdBy        User              @relation("BookingCreatedBy", fields: [createdById], references: [id])
+  simulator        Simulator         @relation(fields: [simulatorId], references: [id])
+  program          TrainingProgram?  @relation(fields: [programId], references: [id])
+  reservations     Reservation[]
+  instructorBlocks InstructorBlock[]
+  payments         Payment[]
+  legalDocuments   LegalDocument[]
+  logbookEntries   LogbookEntry[]
+  certificate      Certificate?
+  company          Company?          @relation(fields: [companyId], references: [id])
+  companyInvoice   CompanyInvoice?   @relation(fields: [companyInvoiceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([companyId, startAt])
+  @@index([simulatorId, startAt])
+  @@index([status, startAt])
+  @@index([status, holdExpiresAt])
+}
+
+model Payment {
+  id               String        @id @default(cuid())
+  bookingId        String
+  amount           Int // IDR
+  method           PaymentMethod
+  kind             PaymentKind   @default(FULL)
+  status           PaymentStatus @default(UNPAID)
+  /// Batas bayar; lewat dari ini booking EXPIRED dan reservasi dilepas.
+  expiresAt        DateTime
+  invoiceNumber    String        @unique
+  externalRef      String?       @unique // id transaksi DOKU
+  paymentUrl       String?
+  proofKey         String? // bukti transfer di object storage
+  paidAt           DateTime?
+  validatedById    String?
+  validatedAt      DateTime?
+  rejectNote       String?
+  /// Nomor faktur pajak (e-Faktur/Coretax) diisi finance setelah terbit.
+  taxInvoiceNumber String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  validatedBy User?    @relation("PaymentValidator", fields: [validatedById], references: [id])
+  refunds     Refund[]
+
+  @@index([bookingId])
+  @@index([status, expiresAt])
+}
+
+model LegalDocument {
+  id         String         @id @default(cuid())
+  bookingId  String
+  type       LegalDocType
+  status     LegalDocStatus @default(DRAFT)
+  storageKey String?
+  fileName   String?
+  issuedAt   DateTime?
+  createdAt  DateTime       @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, type])
+}
+
+model LogbookEntry {
+  id           String   @id @default(cuid())
+  bookingId    String
+  instructorId String
+  notes        String
+  result       String?
+  createdAt    DateTime @default(now())
+
+  booking    Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  instructor User              @relation(fields: [instructorId], references: [id])
+  grades     CompetencyGrade[]
+
+  @@index([bookingId])
+}
+
+/// Penilaian kompetensi terstruktur per sesi (skala 1–5).
+model CompetencyGrade {
+  id             String  @id @default(cuid())
+  logbookEntryId String
+  competency     String // kode, mis. "FPM" (lihat src/lib/competency.ts)
+  score          Int
+  comment        String?
+
+  entry LogbookEntry @relation(fields: [logbookEntryId], references: [id], onDelete: Cascade)
+
+  @@unique([logbookEntryId, competency])
+}
+
+model Certificate {
+  id        String   @id @default(cuid())
+  bookingId String   @unique
+  qrValue   String   @unique
+  data      Json
+  issuedAt  DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────── Pendukung & sistem ─────────────────────
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  kind      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorRole  Role?
+  action     String
+  targetType String?
+  targetId   String?
+  message    String?
+  metadata   Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+}
+
+/// Kunci deduplikasi job (reminder H-3..H-0, reminder dokumen kedaluwarsa).
+model JobRun {
+  id        String   @id @default(cuid())
+  key       String   @unique // mis. "reminder:H-1:<bookingId>"
+  createdAt DateTime @default(now())
+}
+
+/// Katalog program wet lease per pesawat (data, bisa diubah admin).
+/// Boeing: PPC, Initial Type Rating, Differences. Airbus: PPC, Initial Type Rating.
+model TrainingProgram {
+  id                    String            @id @default(cuid())
+  code                  String            @unique // mis. "B737-PPC"
+  name                  String // mis. "PPC (Proficiency Check)"
+  category              SimulatorCategory
+  deviceType            DeviceType        @default(FFS)
+  /// Harga per orang per sesi (IDR).
+  pricePerPersonSession Int
+  description           String?
+  isActive              Boolean           @default(true)
+  sortOrder             Int               @default(0)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  bookings Booking[]
+
+  @@index([category, isActive])
+}
+
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+/// Rate limit fixed-window di Postgres (login, OTP, reset password, upload).
+model RateLimit {
+  key         String   @id // mis. "login:ip:1.2.3.4"
+  windowStart DateTime
+  count       Int
+}
+
+// ───────────────────── Phase 2: operasional ─────────────────────
+
+/// Antrean untuk slot penuh. Saat slot kosong, entri terdepan ditawari (OFFERED)
+/// dan punya waktu terbatas untuk booking.
+model WaitlistEntry {
+  id             String         @id @default(cuid())
+  userId         String
+  simulatorId    String
+  startAt        DateTime
+  endAt          DateTime
+  personCount    Int            @default(1)
+  leaseType      LeaseType
+  /// Program wet lease (PPC, Initial Type Rating, ...). Wajib untuk WET.
+  programId      String?
+  status         WaitlistStatus @default(WAITING)
+  offeredAt      DateTime?
+  offerExpiresAt DateTime?
+  createdAt      DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([simulatorId, startAt, status])
+  @@index([userId, status])
+}
+
+// ───────────────────── Phase 3: bisnis & keuangan ─────────────────────
+
+model Company {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  /// Jenis pelanggan untuk laporan (maskapai / sekolah penerbangan / lainnya).
+  kind           CompanyKind @default(OTHER)
+  npwp           String?
+  address        String?
+  billingEmail   String?
+  /// Persentase uang muka (mis. 30). Null = bayar penuh di depan.
+  depositPercent Int?
+  isActive       Boolean  @default(true)
+  /// Verifikasi dokumen perusahaan oleh admin.
+  status          CompanyStatus @default(DRAFT)
+  /// PREPAID = bayar di depan per booking; INVOICE = ditagih belakangan lewat invoice perusahaan.
+  billingMode     BillingMode   @default(PREPAID)
+  billingCycle    BillingCycle  @default(MONTHLY)
+  paymentTermDays Int           @default(30)
+  /// Batas total tagihan berjalan (belum dibayar). Null = tanpa batas.
+  creditLimit     Int?
+  picName         String?
+  picTitle        String?
+  picPhone        String?
+  submittedAt     DateTime?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  reviewNote      String?
+  documents       CompanyDocument[]
+  invoices        CompanyInvoice[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  members        User[]
+  bookings       Booking[]
+  contractPrices ContractPrice[]
+  quotas         CompanyQuota[]
+}
+
+/// Harga kontrak khusus perusahaan. priceKey = "program:<kode program>" atau "dry:<kode simulator>".
+model ContractPrice {
+  id        String    @id @default(cuid())
+  companyId String
+  priceKey  String
+  amount    Int
+  validFrom DateTime  @db.Date
+  validTo   DateTime? @db.Date
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, priceKey])
+}
+
+/// Kuota jam simulator per periode untuk perusahaan.
+model CompanyQuota {
+  id          String   @id @default(cuid())
+  companyId   String
+  periodStart DateTime @db.Date
+  periodEnd   DateTime @db.Date
+  hours       Int
+  note        String?
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, periodStart])
+}
+
+model DiscountCode {
+  code        String    @id
+  description String?
+  percentOff  Int? // 1–100
+  amountOff   Int? // IDR
+  validFrom   DateTime?
+  validTo     DateTime?
+  maxUses     Int?
+  usedCount   Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+}
+
+model Refund {
+  id            String       @id @default(cuid())
+  paymentId     String
+  amount        Int
+  policyPercent Int
+  status        RefundStatus @default(REQUESTED)
+  reason        String?
+  processedById String?
+  processedAt   DateTime?
+  createdAt     DateTime     @default(now())
+
+  payment     Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  processedBy User?   @relation("RefundProcessor", fields: [processedById], references: [id])
+
+  @@index([status])
+}
+
+// ───────────────────── Phase 4: AI ─────────────────────
+
+/// Riwayat chatbot FAQ (untuk evaluasi jawaban & perbaikan FAQ).
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String?
+  sessionId String // id percakapan di browser
+  role      String // "user" | "assistant"
+  content   String
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
+}
+
+// ───────────────────── Chat ke operator ─────────────────────
+
+enum SupportStatus {
+  OPEN
+  CLOSED
+}
+
+/// Percakapan pengguna/tamu dengan operator (admin/finance).
+/// Tamu dikenali lewat token acak di browser; yang disimpan hanya hash-nya.
+model SupportThread {
+  id             String        @id @default(cuid())
+  userId         String?
+  guestName      String?
+  guestEmail     String?
+  guestTokenHash String?       @unique
+  status         SupportStatus @default(OPEN)
+  lastMessageAt  DateTime      @default(now())
+  /// Kapan staf terakhir membaca / pengguna terakhir membaca (untuk tanda belum dibaca).
+  staffReadAt    DateTime?
+  userReadAt     DateTime?
+  createdAt      DateTime      @default(now())
+
+  user     User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages SupportMessage[]
+
+  @@index([status, lastMessageAt])
+  @@index([userId])
+}
+
+model SupportMessage {
+  id        String   @id @default(cuid())
+  threadId  String
+  authorId  String?
+  fromStaff Boolean  @default(false)
+  body      String
+  createdAt DateTime @default(now())
+
+  thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt])
+}
+
+// ───────────────────── Instruktur ─────────────────────
+
+/// Jadwal kerja rutin & kualifikasi instruktur. Dipakai penugasan otomatis, asisten jadwal, dan admin.
+model InstructorSetting {
+  userId             String              @id
+  /// Hari kerja (0 = Minggu … 6 = Sabtu, zona WIB).
+  workDays           Int[]               @default([1, 2, 3, 4, 5])
+  /// Sesi yang bersedia diajar: MORNING / AFTERNOON.
+  sessions           String[]            @default(["MORNING", "AFTERNOON"])
+  /// Pesawat yang boleh diajar (kosong = semua).
+  categories         SimulatorCategory[] @default([])
+  /// Batas sesi per minggu (null = tanpa batas).
+  maxSessionsPerWeek Int?
+  updatedAt          DateTime            @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Dokumen legal perusahaan (NIB, NPWP, akta, AOC, dll). Jenis diatur admin (AppSetting "companyDocs").
+model CompanyDocument {
+  id             String             @id @default(cuid())
+  companyId      String
+  type           String
+  documentNumber String?
+  expiresAt      DateTime?          @db.Date
+  storageKey     String
+  fileName       String
+  mimeType       String
+  sizeBytes      Int
+  sha256         String
+  status         VerificationStatus @default(PENDING)
+  reviewNote     String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  supersededAt   DateTime?
+  uploadedById   String
+  createdAt      DateTime           @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, type])
+}
+
+/// Invoice gabungan perusahaan (tagih belakangan). Nilai = jumlah priceAmount booking di dalamnya.
+model CompanyInvoice {
+  id               String               @id @default(cuid())
+  number           String               @unique
+  companyId        String
+  periodStart      DateTime?            @db.Date
+  periodEnd        DateTime?            @db.Date
+  issuedAt         DateTime             @default(now())
+  dueAt            DateTime
+  dpp              Int
+  taxAmount        Int
+  total            Int
+  status           CompanyInvoiceStatus @default(ISSUED)
+  method           PaymentMethod?
+  proofKey         String?
+  paidAt           DateTime?
+  validatedById    String?
+  validatedAt      DateTime?
+  rejectNote       String?
+  taxInvoiceNumber String?
+  note             String?
+  createdById      String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  bookings Booking[]
+
+  @@index([companyId, status])
+  @@index([status, dueAt])
+}

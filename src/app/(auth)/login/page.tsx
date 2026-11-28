@@ -1,0 +1,26 @@
+import Link from "next/link";
+import { ActionForm, Input, SubmitButton } from "@/components/forms";
+import { loginAction } from "../actions";
+
+export const metadata = { title: "Masuk" };
+
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const sp = await searchParams;
+  return (
+    <>
+      <h1 className="mb-1 text-xl font-semibold">Masuk</h1>
+      <p className="mb-5 text-sm text-zinc-500">Gunakan username atau email Anda.</p>
+      {sp.reset && <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Password berhasil diganti. Silakan masuk.</p>}
+      <ActionForm action={loginAction}>
+        <input type="hidden" name="next" value={typeof sp.next === "string" ? sp.next : ""} />
+        <Input label="Username atau email" name="identifier" autoComplete="username" required />
+        <Input label="Password" name="password" type="password" autoComplete="current-password" required />
+        <SubmitButton className="w-full">Masuk</SubmitButton>
+      </ActionForm>
+      <div className="mt-5 flex justify-between text-sm">
+        <Link href="/forgot-password" className="text-blue-700 hover:underline">Lupa password?</Link>
+        <Link href="/register" className="text-blue-700 hover:underline">Daftar akun baru</Link>
+      </div>
+    </>
+  );
+}
