@@ -42,7 +42,7 @@ export default async function TraineesPage() {
               <tr key={u.id}>
                 <Td>
                   <div className="font-medium">{p?.fullName ?? u.username}</div>
-                  <div className="text-xs text-zinc-500">{u.company?.name ?? p?.companyName ?? "Personal"}{p?.flightHours != null ? ` · ${p.flightHours} jam terbang` : ""}{p?.typeRating ? ` · ${p.typeRating}` : ""}</div>
+                  <div className="text-xs text-slate-500">{u.company?.name ?? p?.companyName ?? "Personal"}{p?.flightHours != null ? ` · ${p.flightHours} jam terbang` : ""}{p?.typeRating ? ` · ${p.typeRating}` : ""}</div>
                 </Td>
                 <Td>
                   <div className="flex flex-wrap gap-1">
@@ -59,8 +59,8 @@ export default async function TraineesPage() {
                 <Td>{past.length} selesai{future.length ? `, ${future.length} mendatang` : ""}</Td>
                 <Td>{avg}</Td>
                 <Td className="text-sm">
-                  {past[0] && <div>Terakhir: <Link className="text-blue-700 hover:underline" href={`/instructor/sessions/${past[0].id}`}>{fmtShortDate(past[0].startAt)}</Link> {past[0].program?.name}</div>}
-                  {future[0] && <div>Berikutnya: <Link className="text-blue-700 hover:underline" href={`/instructor/sessions/${future[0].id}`}>{fmtShortDate(future[0].startAt)}</Link> {future[0].program?.name}</div>}
+                  {past[0] && <div>Terakhir: <Link className="text-brand-700 hover:underline" href={`/instructor/sessions/${past[0].id}`}>{fmtShortDate(past[0].startAt)}</Link> {past[0].program?.name}</div>}
+                  {future[0] && <div>Berikutnya: <Link className="text-brand-700 hover:underline" href={`/instructor/sessions/${future[0].id}`}>{fmtShortDate(future[0].startAt)}</Link> {future[0].program?.name}</div>}
                 </Td>
               </tr>
             );

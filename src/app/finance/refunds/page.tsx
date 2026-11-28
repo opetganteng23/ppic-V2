@@ -19,16 +19,16 @@ export default async function RefundsPage() {
         <Table head={["Booking", "Pembayaran", "Refund", "Alasan", "Status", "Aksi"]} empty="Belum ada refund">
           {rows.map((r) => (
             <tr key={r.id}>
-              <Td>{r.payment.booking.code}<div className="text-xs text-zinc-500">{r.payment.booking.user.profile?.fullName}</div></Td>
-              <Td>{fmtIdr(r.payment.amount)}<div className="text-xs text-zinc-500">{r.payment.method} {r.payment.externalRef ?? ""}</div></Td>
+              <Td>{r.payment.booking.code}<div className="text-xs text-slate-500">{r.payment.booking.user.profile?.fullName}</div></Td>
+              <Td>{fmtIdr(r.payment.amount)}<div className="text-xs text-slate-500">{r.payment.method} {r.payment.externalRef ?? ""}</div></Td>
               <Td><b>{fmtIdr(r.amount)}</b> ({r.policyPercent}%)</Td>
               <Td className="max-w-xs text-xs">{r.reason}</Td>
-              <Td><StatusBadge status={r.status} />{r.processedAt && <div className="text-xs text-zinc-500">{fmtDateTime(r.processedAt)} · {r.processedBy?.profile?.fullName}</div>}</Td>
+              <Td><StatusBadge status={r.status} />{r.processedAt && <div className="text-xs text-slate-500">{fmtDateTime(r.processedAt)} · {r.processedBy?.profile?.fullName}</div>}</Td>
               <Td>
                 {(r.status === "REQUESTED" || r.status === "APPROVED") && (
                   <ActionForm action={refundAction} className="flex gap-1 space-y-0">
                     <input type="hidden" name="refundId" value={r.id} />
-                    {r.status === "REQUESTED" && <button name="action" value="APPROVED" className="rounded bg-blue-700 px-2 py-1 text-xs text-white">Setujui</button>}
+                    {r.status === "REQUESTED" && <button name="action" value="APPROVED" className="rounded bg-brand-700 px-2 py-1 text-xs text-white">Setujui</button>}
                     {r.status === "APPROVED" && <button name="action" value="PAID" className="rounded bg-emerald-600 px-2 py-1 text-xs text-white">Sudah ditransfer</button>}
                     <button name="action" value="REJECTED" className="rounded bg-red-600 px-2 py-1 text-xs text-white">Tolak</button>
                   </ActionForm>

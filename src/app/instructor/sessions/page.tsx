@@ -19,7 +19,7 @@ export default async function SessionsPage() {
           {rows.map((b) => (
             <tr key={b.id}>
               <Td>{fmtRange(b.startAt, b.endAt)}</Td>
-              <Td><Link href={`/instructor/sessions/${b.id}`} className="text-blue-700 hover:underline">{b.pilotName ?? b.user.profile?.fullName}</Link></Td>
+              <Td><Link href={`/instructor/sessions/${b.id}`} className="text-brand-700 hover:underline">{b.pilotName ?? b.user.profile?.fullName}</Link></Td>
               <Td>{b.program?.name ?? "Dry"} · {b.simulator.code}</Td>
               <Td>{b._count.logbookEntries ? "✓" : "—"}</Td>
               <Td>{b.certificate ? "✓" : "—"}</Td>

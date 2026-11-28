@@ -35,9 +35,9 @@ export default async function CalendarPage(props: PageProps<"/instructor/calenda
         subtitle={`${fmtShortDate(start)} – ${fmtShortDate(new Date(end.getTime() - 1))}`}
         actions={
           <div className="flex gap-2 text-sm">
-            <Link className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700" href={`?w=${addDaysKey(startKey, -7)}`}>← Minggu lalu</Link>
-            <Link className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700" href="?">Minggu ini</Link>
-            <Link className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700" href={`?w=${addDaysKey(startKey, 7)}`}>Minggu depan →</Link>
+            <Link className="rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700" href={`?w=${addDaysKey(startKey, -7)}`}>Minggu lalu</Link>
+            <Link className="rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700" href="?">Minggu ini</Link>
+            <Link className="rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700" href={`?w=${addDaysKey(startKey, 7)}`}>Minggu depan</Link>
           </div>
         }
       />
@@ -48,26 +48,26 @@ export default async function CalendarPage(props: PageProps<"/instructor/calenda
           const items = blocks.filter((b) => overlaps(b.startAt, b.endAt, key));
           const mt = maint.filter((m) => overlaps(m.startAt, m.endAt, key));
           return (
-            <Card key={key} className={cn(off && "opacity-60", key === today && "ring-2 ring-blue-500")}>
+            <Card key={key} className={cn(off && "opacity-60", key === today && "ring-2 ring-brand-500")}>
               <div className="mb-2 text-sm font-semibold">{DAY[i]} {key.slice(8)}/{key.slice(5, 7)}</div>
-              {off && <div className="mb-2 text-xs text-zinc-500">Bukan hari kerja</div>}
+              {off && <div className="mb-2 text-xs text-slate-500">Bukan hari kerja</div>}
               <div className="space-y-2">
                 {items.map((b) =>
                   b.kind === "ASSIGNMENT" && b.booking ? (
-                    <Link key={b.id} href={`/instructor/sessions/${b.booking.id}`} className={cn("block rounded-lg p-2 text-xs", b.acceptedAt ? "bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-200" : "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200")}>
+                    <Link key={b.id} href={`/instructor/sessions/${b.booking.id}`} className={cn("block rounded-lg p-2 text-xs", b.acceptedAt ? "bg-brand-50 text-brand-900 dark:bg-brand-950 dark:text-brand-200" : "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200")}>
                       <div className="font-medium">{fmtTime(b.startAt)}–{fmtTime(b.endAt)}</div>
                       <div>{b.booking.program?.name ?? "Dry"} · {b.booking.simulator.name}</div>
                       <div className="truncate">{b.booking.pilotName ?? b.booking.user.profile?.fullName}</div>
                       {!b.acceptedAt && <div className="mt-1 font-medium">Belum dikonfirmasi</div>}
                     </Link>
                   ) : (
-                    <div key={b.id} className="rounded-lg bg-zinc-100 p-2 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Tidak tersedia{b.note ? `: ${b.note}` : ""}</div>
+                    <div key={b.id} className="rounded-lg bg-slate-100 p-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">Tidak tersedia{b.note ? `: ${b.note}` : ""}</div>
                   ),
                 )}
                 {mt.map((m) => (
                   <div key={m.id} className="rounded-lg bg-red-50 p-2 text-xs text-red-800 dark:bg-red-950 dark:text-red-300">Maintenance {m.simulator.name} {fmtTime(m.startAt)}–{fmtTime(m.endAt)}</div>
                 ))}
-                {!items.length && !mt.length && !off && <div className="text-xs text-zinc-400">Kosong</div>}
+                {!items.length && !mt.length && !off && <div className="text-xs text-slate-400">Kosong</div>}
               </div>
             </Card>
           );

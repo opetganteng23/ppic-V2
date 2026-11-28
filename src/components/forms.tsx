@@ -23,8 +23,8 @@ export function ActionForm({ action, children, className, resetOnSuccess, confir
         if (confirm && !window.confirm(confirm)) e.preventDefault();
       }}
     >
-      {state?.error && <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{state.error}</div>}
-      {state?.ok && state.message && <div className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{state.message}</div>}
+      {state?.error && <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-950 dark:text-red-300">{state.error}</div>}
+      {state?.ok && state.message && <div role="status" className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300">{state.message}</div>}
       <FieldErrorsContext state={state}>{children}</FieldErrorsContext>
     </form>
   );
@@ -39,15 +39,15 @@ function useFieldError(name: string) {
 }
 
 const inputCls =
-  "block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950";
+  "block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1 file:text-sm file:font-medium file:text-brand-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-900 dark:file:bg-brand-950 dark:file:text-brand-200";
 
 export function Field({ label, name, hint, children }: { label: string; name: string; hint?: ReactNode; children: ReactNode }) {
   const err = useFieldError(name);
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">{label}</span>
       {children}
-      {hint && !err && <span className="mt-1 block text-xs text-zinc-500">{hint}</span>}
+      {hint && !err && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
       {err && <span className="mt-1 block text-xs text-red-600">{err}</span>}
     </label>
   );
@@ -90,10 +90,10 @@ export function SubmitButton({ children, variant = "primary", className }: { chi
       type="submit"
       disabled={pending}
       className={cn(
-        "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-60",
-        variant === "primary" && "bg-blue-700 text-white hover:bg-blue-800",
-        variant === "secondary" && "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100",
-        variant === "danger" && "bg-red-600 text-white hover:bg-red-700",
+        "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-wait disabled:opacity-60",
+        variant === "primary" && "bg-brand-700 text-white shadow-sm shadow-brand-900/20 hover:bg-brand-800",
+        variant === "secondary" && "border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800",
+        variant === "danger" && "bg-red-600 text-white shadow-sm hover:bg-red-700",
         className,
       )}
     >

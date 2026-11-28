@@ -35,18 +35,18 @@ export default async function SessionDetail({ params }: PageProps<"/instructor/s
               <Input name="result" label="Hasil" placeholder="Satisfactory / Unsatisfactory / Perlu sesi tambahan" />
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead><tr className="text-left text-xs text-zinc-500"><th className="py-1">Kompetensi</th><th>Nilai</th><th>Komentar</th></tr></thead>
+                  <thead><tr className="text-left text-xs text-slate-500"><th className="py-1">Kompetensi</th><th>Nilai</th><th>Komentar</th></tr></thead>
                   <tbody>
                     {COMPETENCIES.map((c) => (
                       <tr key={c.code}>
                         <td className="py-1 pr-2">{c.code} · {c.label}</td>
                         <td className="pr-2">
-                          <select name={`score_${c.code}`} className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-950" defaultValue="">
+                          <select name={`score_${c.code}`} className="rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-950" defaultValue="">
                             <option value="">—</option>
                             {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{SCORE_LABEL[n]}</option>)}
                           </select>
                         </td>
-                        <td><input name={`comment_${c.code}`} className="w-full rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-950" /></td>
+                        <td><input name={`comment_${c.code}`} className="w-full rounded border border-slate-300 px-2 py-1 dark:border-slate-700 dark:bg-slate-950" /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -62,12 +62,12 @@ export default async function SessionDetail({ params }: PageProps<"/instructor/s
             <Card key={l.id} title={`${fmtDateTime(l.createdAt)} · ${l.instructor.profile?.fullName ?? l.instructor.username}`}>
               <p className="whitespace-pre-line text-sm">{l.notes}</p>
               {l.result && <p className="mt-2 text-sm font-medium">Hasil: {l.result}</p>}
-              {l.grades.length > 0 && <p className="mt-2 text-xs text-zinc-500">{l.grades.map((g) => `${g.competency}: ${g.score}${g.comment ? ` (${g.comment})` : ""}`).join(" · ")}</p>}
+              {l.grades.length > 0 && <p className="mt-2 text-xs text-slate-500">{l.grades.map((g) => `${g.competency}: ${g.score}${g.comment ? ` (${g.comment})` : ""}`).join(" · ")}</p>}
             </Card>
           ))}
         </div>
         <Card title="Sertifikat">
-          {b.certificate && <p className="mb-3 text-sm">Sudah terbit. <a href={`/certificates/${b.certificate.qrValue}`} target="_blank" className="text-blue-700 underline">Lihat / cetak</a></p>}
+          {b.certificate && <p className="mb-3 text-sm">Sudah terbit. <a href={`/certificates/${b.certificate.qrValue}`} target="_blank" className="text-brand-700 underline">Lihat / cetak</a></p>}
           {b.status === "COMPLETED" ? (
             <ActionForm action={issueCertificateAction}>
               <input type="hidden" name="bookingId" value={b.id} />
@@ -76,7 +76,7 @@ export default async function SessionDetail({ params }: PageProps<"/instructor/s
               <SubmitButton>{b.certificate ? "Perbarui sertifikat" : "Terbitkan sertifikat"}</SubmitButton>
             </ActionForm>
           ) : (
-            <p className="text-sm text-zinc-500">Sertifikat bisa diterbitkan setelah sesi ditandai selesai.</p>
+            <p className="text-sm text-slate-500">Sertifikat bisa diterbitkan setelah sesi ditandai selesai.</p>
           )}
         </Card>
       </div>

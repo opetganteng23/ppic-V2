@@ -26,7 +26,7 @@ export async function SupportThreadView({ base, id, isAdmin }: { base: string; i
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link href={base} className="text-sm text-blue-700 underline">← Semua chat</Link>
+          <Link href={base} className="text-sm text-brand-700 underline">Semua chat</Link>
           <h1 className="mt-1 text-2xl font-semibold">{name}</h1>
         </div>
         <form action={setSupportStatusAction}>
@@ -36,7 +36,7 @@ export async function SupportThreadView({ base, id, isAdmin }: { base: string; i
         </form>
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="flex h-[70vh] flex-col rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 lg:col-span-2">
+        <div className="flex h-[70vh] flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
           <Conversation endpoint={`/api/support/threads/${t.id}`} viewer="staff" className="flex-1" />
         </div>
         <div className="space-y-6">
@@ -52,7 +52,7 @@ export async function SupportThreadView({ base, id, isAdmin }: { base: string; i
                 ["No. lisensi", p?.licenseNo],
               ]}
             />
-            {t.user && isAdmin && <Link href={`/admin/users/${t.user.id}`} className="mt-3 inline-block text-sm text-blue-700 underline">Buka profil lengkap</Link>}
+            {t.user && isAdmin && <Link href={`/admin/users/${t.user.id}`} className="mt-3 inline-block text-sm text-brand-700 underline">Buka profil lengkap</Link>}
           </Card>
           {t.user && t.user.bookings.length > 0 && (
             <Card title="Booking terakhir">
@@ -60,10 +60,10 @@ export async function SupportThreadView({ base, id, isAdmin }: { base: string; i
                 {t.user.bookings.map((b) => (
                   <li key={b.id}>
                     <div className="flex items-center justify-between gap-2">
-                      {isAdmin ? <Link href={`/admin/bookings/${b.id}`} className="font-medium text-blue-700 underline">{b.code}</Link> : <span className="font-medium">{b.code}</span>}
+                      {isAdmin ? <Link href={`/admin/bookings/${b.id}`} className="font-medium text-brand-700 underline">{b.code}</Link> : <span className="font-medium">{b.code}</span>}
                       <StatusBadge status={b.status} />
                     </div>
-                    <div className="text-xs text-zinc-500">{b.program?.name ?? "Dry lease"} · {b.simulator.name} · {fmtRange(b.startAt, b.endAt)}</div>
+                    <div className="text-xs text-slate-500">{b.program?.name ?? "Dry lease"} · {b.simulator.name} · {fmtRange(b.startAt, b.endAt)}</div>
                   </li>
                 ))}
               </ul>

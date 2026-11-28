@@ -8,8 +8,8 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/re
   const email = typeof sp.email === "string" ? sp.email : "";
   return (
     <>
-      <h1 className="mb-1 text-xl font-semibold">Reset password</h1>
-      <p className="mb-5 text-sm text-zinc-500">Bila email terdaftar, kode 6 angka sudah dikirim. Kode berlaku 10 menit.</p>
+      <h1 className="mb-1 text-2xl font-semibold tracking-tight text-navy-900">Reset password</h1>
+      <p className="mb-5 text-sm text-slate-500">Bila email terdaftar, kode 6 angka sudah dikirim. Kode berlaku 10 menit.</p>
       <ActionForm action={resetPasswordAction}>
         <Input label="Email" name="email" type="email" defaultValue={email} required />
         <Input label="Kode reset" name="code" inputMode="numeric" maxLength={6} required />

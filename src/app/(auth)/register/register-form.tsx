@@ -24,7 +24,7 @@ export function RegisterForm() {
           <Input label="Nama perusahaan" name="companyName" required />
           <Select label="Jenis perusahaan" name="companyKind" defaultValue="AIRLINE" options={[{ value: "AIRLINE", label: "Maskapai" }, { value: "ATO", label: "Sekolah penerbangan / ATO" }, { value: "OTHER", label: "Perusahaan lain" }]} />
           <Input label="Jabatan Anda (PIC)" name="picTitle" required />
-          <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:bg-blue-950 dark:text-blue-200">Anda akan menjadi PIC perusahaan. Setelah daftar, unggah dokumen perusahaan (NIB, NPWP, akta, surat penunjukan PIC, dll) di menu Perusahaan untuk diverifikasi admin. Setelah terverifikasi, booking perusahaan dapat ditagihkan lewat invoice.</p>
+          <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-900 dark:bg-brand-950 dark:text-brand-200">Anda akan menjadi PIC perusahaan. Setelah daftar, unggah dokumen perusahaan (NIB, NPWP, akta, surat penunjukan PIC, dll) di menu Perusahaan untuk diverifikasi admin. Setelah terverifikasi, booking perusahaan dapat ditagihkan lewat invoice.</p>
         </>
       )}
       <Input label="Username" name="username" autoComplete="username" required hint="Huruf kecil, angka, titik atau garis bawah" />

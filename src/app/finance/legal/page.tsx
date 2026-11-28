@@ -21,11 +21,11 @@ export default async function LegalPage() {
           <Table head={["Booking", "Jenis", "Status", "Terbit", "File"]} empty="Belum ada dokumen">
             {docs.map((d) => (
               <tr key={d.id}>
-                <Td>{d.booking.code}<div className="text-xs text-zinc-500">{d.booking.user.profile?.fullName}</div></Td>
+                <Td>{d.booking.code}<div className="text-xs text-slate-500">{d.booking.user.profile?.fullName}</div></Td>
                 <Td>{d.type === "PKS" ? "PKS" : "Berita Acara"}</Td>
                 <Td><StatusBadge status={d.status === "ISSUED" ? "APPROVED" : "PENDING"} label={d.status.toLowerCase()} /></Td>
                 <Td>{fmtDateTime(d.issuedAt)}</Td>
-                <Td>{d.storageKey ? <a href={`/api/files/legal/${d.id}`} target="_blank" className="text-blue-700 hover:underline">{d.fileName}</a> : "-"}</Td>
+                <Td>{d.storageKey ? <a href={`/api/files/legal/${d.id}`} target="_blank" className="text-brand-700 hover:underline">{d.fileName}</a> : "-"}</Td>
               </tr>
             ))}
           </Table>

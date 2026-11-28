@@ -21,7 +21,7 @@ export default async function SimulatorsPage() {
         <Card title="Simulator">
           <div className="space-y-3">
             {sims.map((s) => (
-              <ActionForm key={s.id} action={saveSimulatorAction} className="grid items-end gap-2 space-y-0 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800 sm:grid-cols-8">
+              <ActionForm key={s.id} action={saveSimulatorAction} className="grid items-end gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-8">
                 <input type="hidden" name="simulatorId" value={s.id} />
                 <Input name="code" label="Kode" defaultValue={s.code} />
                 <div className="sm:col-span-2"><Input name="name" label="Nama" defaultValue={s.name} /></div>
@@ -35,7 +35,7 @@ export default async function SimulatorsPage() {
                 </div>
               </ActionForm>
             ))}
-            <ActionForm action={saveSimulatorAction} resetOnSuccess className="grid items-end gap-2 space-y-0 rounded-lg border border-dashed border-zinc-300 p-3 dark:border-zinc-700 sm:grid-cols-8">
+            <ActionForm action={saveSimulatorAction} resetOnSuccess className="grid items-end gap-2 space-y-0 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700 sm:grid-cols-8">
               <Input name="code" label="Kode baru" placeholder="B737-FFS-2" />
               <div className="sm:col-span-2"><Input name="name" label="Nama" /></div>
               <Select name="category" label="Pesawat" options={[{ value: "BOEING", label: "Boeing" }, { value: "AIRBUS", label: "Airbus" }]} />
@@ -62,7 +62,7 @@ export default async function SimulatorsPage() {
                 <span>Pindahkan otomatis booking yang bentrok ke jadwal kosong terdekat (jenis simulator sama, beserta instrukturnya). Peserta diberi tahu.</span>
               </label>
               <SubmitButton>Kunci slot</SubmitButton>
-              <p className="text-xs text-zinc-500">Ditolak bila masih ada booking aktif di rentang tersebut — pindahkan dulu bookingnya.</p>
+              <p className="text-xs text-slate-500">Ditolak bila masih ada booking aktif di rentang tersebut — pindahkan dulu bookingnya.</p>
             </ActionForm>
           </Card>
           <Card title="Maintenance aktif & mendatang">

@@ -32,7 +32,7 @@ export async function logoutEverywhereAction() {
   const me = await assertRole();
   await prisma.user.update({ where: { id: me.id }, data: { sessionVersion: { increment: 1 } } });
   await endSession();
-  redirect("/login");
+  redirect("/");
 }
 
 export async function markAllReadAction() {

@@ -40,10 +40,10 @@ export default async function HoursPage(props: PageProps<"/instructor/hours">) {
         subtitle={`${MONTHS[m - 1]} ${y}`}
         actions={
           <form className="flex gap-2 text-sm">
-            <select name="m" defaultValue={current} className="rounded-lg border border-zinc-300 px-2 py-2 dark:border-zinc-700 dark:bg-zinc-900">
+            <select name="m" defaultValue={current} className="rounded-lg border border-slate-300 px-2 py-2 dark:border-slate-700 dark:bg-slate-900">
               {options.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
             </select>
-            <button className="rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700">Tampilkan</button>
+            <button className="rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700">Tampilkan</button>
           </form>
         }
       />

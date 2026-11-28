@@ -38,11 +38,11 @@ export default async function CompanyDetail({ params }: PageProps<"/admin/compan
         <Table head={["Dokumen", "Nomor", "Berlaku s/d", "Status", "File", "Periksa"]}>
           {checklist.map((d) => (
             <tr key={d.key}>
-              <Td>{d.label}{!d.required && <span className="text-xs text-zinc-500"> (opsional)</span>}</Td>
+              <Td>{d.label}{!d.required && <span className="text-xs text-slate-500"> (opsional)</span>}</Td>
               <Td>{c.documents.find((x) => x.id === d.doc?.id)?.documentNumber ?? "-"}</Td>
               <Td>{fmtShortDate(d.doc?.expiresAt)}</Td>
               <Td><Badge tone={DOC_TONE[d.state]}>{DOC_TXT[d.state]}</Badge>{d.doc?.reviewNote && <div className="mt-1 text-xs text-red-700">{d.doc.reviewNote}</div>}</Td>
-              <Td>{d.doc ? <a href={`/api/files/company-document/${d.doc.id}`} target="_blank" className="text-blue-700 hover:underline">Buka</a> : "-"}</Td>
+              <Td>{d.doc ? <a href={`/api/files/company-document/${d.doc.id}`} target="_blank" className="text-brand-700 hover:underline">Buka</a> : "-"}</Td>
               <Td>
                 {d.doc && d.state !== "EXPIRED" && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -55,7 +55,7 @@ export default async function CompanyDetail({ params }: PageProps<"/admin/compan
                     {d.state !== "REJECTED" && (
                       <ActionForm action={reviewCompanyDocAction} className="flex items-end gap-2">
                         <input type="hidden" name="docId" value={d.doc.id} /><input type="hidden" name="companyId" value={c.id} /><input type="hidden" name="decision" value="reject" />
-                        <input name="note" placeholder="Alasan tolak" className="w-32 rounded border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900" />
+                        <input name="note" placeholder="Alasan tolak" className="w-32 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900" />
                         <SubmitButton variant="danger">Tolak</SubmitButton>
                       </ActionForm>
                     )}
@@ -65,9 +65,9 @@ export default async function CompanyDetail({ params }: PageProps<"/admin/compan
             </tr>
           ))}
         </Table>
-        {history.length > 0 && <p className="mt-2 text-xs text-zinc-500">{history.length} versi dokumen lama tersimpan untuk jejak audit.</p>}
+        {history.length > 0 && <p className="mt-2 text-xs text-slate-500">{history.length} versi dokumen lama tersimpan untuk jejak audit.</p>}
         <details className="mt-4">
-          <summary className="cursor-pointer text-sm text-blue-700">Unggah dokumen atas nama perusahaan</summary>
+          <summary className="cursor-pointer text-sm text-brand-700">Unggah dokumen atas nama perusahaan</summary>
           <ActionForm action={adminUploadCompanyDocAction} resetOnSuccess className="mt-3 grid gap-3 sm:grid-cols-4">
             <input type="hidden" name="companyId" value={c.id} />
             <Select name="type" label="Jenis" options={checklist.map((d) => ({ value: d.key, label: d.label }))} />
@@ -89,7 +89,7 @@ export default async function CompanyDetail({ params }: PageProps<"/admin/compan
               {!docsOk && <Input name="overrideReason" label="Alasan pengecualian (opsional)" />}
               <SubmitButton>Setujui perusahaan</SubmitButton>
             </ActionForm>
-            <ActionForm action={rejectCompanyAction} className="mt-6 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <ActionForm action={rejectCompanyAction} className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
               <input type="hidden" name="companyId" value={c.id} />
               <Textarea name="note" label="Kembalikan untuk diperbaiki" rows={2} placeholder="Contoh: NIB tidak terbaca, surat PIC belum distempel" />
               <SubmitButton variant="danger">Kembalikan</SubmitButton>
@@ -109,7 +109,7 @@ export default async function CompanyDetail({ params }: PageProps<"/admin/compan
           <Table head={["Invoice", "Jatuh tempo", "Total", "Status"]} empty="Belum ada invoice">
             {c.invoices.map((i) => (
               <tr key={i.id}>
-                <Td><Link href={`/finance/invoices/${i.id}`} className="text-blue-700 hover:underline">{i.number}</Link></Td>
+                <Td><Link href={`/finance/invoices/${i.id}`} className="text-brand-700 hover:underline">{i.number}</Link></Td>
                 <Td>{fmtShortDate(i.dueAt)}</Td>
                 <Td>{fmtIdr(i.total)}</Td>
                 <Td><InvoiceStatusBadge inv={i} /></Td>
@@ -139,9 +139,9 @@ export default async function CompanyDetail({ params }: PageProps<"/admin/compan
         <Card title="Anggota">
           <ul className="space-y-1 text-sm">
             {c.members.map((m) => (
-              <li key={m.id}><Link href={`/admin/users/${m.id}`} className="text-blue-700 hover:underline">{m.profile?.fullName ?? m.username}</Link> {m.companyRole === "MANAGER" && <span className="text-xs text-zinc-500">(manajer)</span>}</li>
+              <li key={m.id}><Link href={`/admin/users/${m.id}`} className="text-brand-700 hover:underline">{m.profile?.fullName ?? m.username}</Link> {m.companyRole === "MANAGER" && <span className="text-xs text-slate-500">(manajer)</span>}</li>
             ))}
-            {c.members.length === 0 && <li className="text-zinc-500">Belum ada. Hubungkan dari halaman detail pengguna.</li>}
+            {c.members.length === 0 && <li className="text-slate-500">Belum ada. Hubungkan dari halaman detail pengguna.</li>}
           </ul>
         </Card>
         <Card title="Harga kontrak">

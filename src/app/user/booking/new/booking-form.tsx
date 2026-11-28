@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import { Field, inputCls, SubmitButton } from "@/components/forms";
 import { cn } from "@/components/ui";
 import { createBookingAction, joinWaitlistAction } from "../../actions";
+import { SEAT_TONE, SeatDots, seatState } from "@/app/jadwal/calendar";
 
 type Sim = { id: string; name: string; category: "AIRBUS" | "BOEING"; deviceType: "FFS" | "FTD"; seatCount: number; dryRatePerHour: number };
 type Program = { id: string; name: string; category: "AIRBUS" | "BOEING"; deviceType: "FFS" | "FTD"; price: number; description: string | null };
@@ -18,6 +19,7 @@ const idr = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", c
 const dayLabel = (k: string) => new Date(k + "T00:00:00Z").toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 export function BookingForm(props: {
+  logoSrc?: Record<string, string>;
   simulators: Sim[];
   programs: Program[];
   minDate: string;
@@ -116,7 +118,7 @@ export function BookingForm(props: {
     <form action={bookAction} className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="space-y-6">
         <Step n={1} title="Pesawat">
-          <Choice name="aircraft" value={aircraft} onChange={(v) => setAircraft(v as "BOEING" | "AIRBUS")} options={[{ value: "BOEING", label: "Boeing" }, { value: "AIRBUS", label: "Airbus" }]} />
+          <Choice name="aircraft" value={aircraft} onChange={(v) => setAircraft(v as "BOEING" | "AIRBUS")} options={[{ value: "BOEING", label: "Boeing", logo: props.logoSrc?.BOEING }, { value: "AIRBUS", label: "Airbus", logo: props.logoSrc?.AIRBUS }]} />
         </Step>
 
         <Step n={2} title="Jenis sewa">
@@ -141,7 +143,7 @@ export function BookingForm(props: {
                 options={programs.map((p) => ({ value: p.id, label: p.name, hint: `${idr(p.price)} / orang / sesi${p.description ? ` — ${p.description}` : ""}` }))}
               />
             ) : (
-              <p className="text-sm text-zinc-500">Belum ada program aktif untuk pesawat ini.</p>
+              <p className="text-sm text-slate-500">Belum ada program aktif untuk pesawat ini.</p>
             )
           ) : (
             <Choice name="device" value={device} onChange={(v) => setDevice(v as "FFS" | "FTD")} options={[{ value: "FFS", label: "FFS", hint: "Full Flight Simulator" }, { value: "FTD", label: "FTD", hint: "Flight Training Device" }]} />
@@ -167,7 +169,7 @@ export function BookingForm(props: {
           {lease === "WET" && sim && (
             <div className="mb-4">
               <div className="mb-2 flex items-center justify-between text-sm">
-                <span className="text-zinc-500">Klik sesi yang tersedia (angka = kursi kosong)</span>
+                <span className="text-slate-500">Klik sesi. Angka = kursi terisi (0/2 tersedia, 1/2 sisa satu kursi, 2/2 penuh)</span>
                 <span className="flex gap-2">
                   <button type="button" className="rounded border px-2 py-0.5 disabled:opacity-40" disabled={from <= props.minDate} onClick={() => setFrom(shift(from, -14) < props.minDate ? props.minDate : shift(from, -14))}>
                     ‹
@@ -179,11 +181,12 @@ export function BookingForm(props: {
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7">
                 {(days ?? Array.from({ length: 14 }, () => null)).map((d, i) => (
-                  <div key={d?.date ?? i} className="rounded-lg border border-zinc-200 p-2 text-xs dark:border-zinc-800">
+                  <div key={d?.date ?? i} className="rounded-2xl border border-slate-200 bg-white p-2 text-xs">
                     <div className="mb-1 font-medium">{d ? dayLabel(d.date) : "…"}</div>
                     {d?.sessions.map((s) => {
                       const ok = s.free >= people && !s.maintenance;
                       const active = date === d.date && session === s.session;
+                      const st = seatState(s);
                       return (
                         <button
                           type="button"
@@ -192,13 +195,22 @@ export function BookingForm(props: {
                             setDate(d.date);
                             setSession(s.session);
                           }}
+                          title={`${st.text}${!ok && !s.maintenance && s.free > 0 ? ` (butuh ${people} kursi)` : ""}`}
                           className={cn(
-                            "mb-1 block w-full rounded px-1.5 py-1 text-left",
-                            active ? "ring-2 ring-blue-600" : "",
-                            s.maintenance ? "bg-zinc-200 text-zinc-500 dark:bg-zinc-800" : ok ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+                            "mb-1.5 block w-full rounded-xl border px-2 py-1.5 text-left text-[11px] leading-tight transition",
+                            SEAT_TONE[st.tone],
+                            active && "ring-2 ring-brand-600 ring-offset-1",
+                            !ok && "opacity-80",
                           )}
                         >
-                          {s.session === "MORNING" ? "Pagi" : "Siang"} · {s.maintenance ? "maint." : `${s.free}/${s.total}`}
+                          <span className="flex items-center justify-between gap-1">
+                            <span className="font-semibold">{s.session === "MORNING" ? "Pagi" : "Siang"}</span>
+                            <span className="font-semibold tabular-nums">{st.short}</span>
+                          </span>
+                          <span className="mt-1 flex items-center justify-between gap-1">
+                            <span className="truncate opacity-80">{st.text}</span>
+                            {st.tone !== "maint" && <SeatDots taken={st.taken} total={s.total} tone={st.tone} />}
+                          </span>
                         </button>
                       );
                     })}
@@ -238,7 +250,7 @@ export function BookingForm(props: {
             </div>
           )}
           {!full && moved && moved.to.date === date && moved.to.session === session && moved.to.simulatorId === sim?.id && (
-            <div className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-200">
+            <div className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900 dark:bg-brand-950 dark:text-brand-200">
               {moved.fromLabel} {moved.reason === "MAINTENANCE" ? "sedang maintenance" : "sudah penuh"}, jadi jadwal otomatis dipindah ke slot kosong terdekat:{" "}
               <b>{dayLabel(moved.to.date)}, {SESSION_LABEL[moved.to.session]}</b>
               {moved.to.instructor ? ` dengan instruktur ${moved.to.instructor.name}` : ""}. Pilihan lain ada di samping.
@@ -292,7 +304,7 @@ export function BookingForm(props: {
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <h3 className="mb-3 font-semibold">Ringkasan</h3>
           <dl className="space-y-1 text-sm">
             <Row k="Pesawat" v={aircraft === "BOEING" ? "Boeing" : "Airbus"} />
@@ -301,10 +313,10 @@ export function BookingForm(props: {
             <Row k="Jadwal" v={`${dayLabel(date)}, ${lease === "WET" ? SESSION_LABEL[session] : `${startTime}–${endTime}`}`} />
             {lease === "WET" && <Row k="Peserta" v={`${people} orang`} />}
           </dl>
-          <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-            <div className="text-xs text-zinc-500">Estimasi biaya (sebelum diskon)</div>
+          <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <div className="text-xs text-slate-500">Estimasi biaya (sebelum diskon)</div>
             <div className="text-2xl font-semibold">{idr(estimate)}</div>
-            {lease === "DRY" && <div className="text-xs text-zinc-500">{hours} jam × {idr(sim?.dryRatePerHour ?? 0)}</div>}
+            {lease === "DRY" && <div className="text-xs text-slate-500">{hours} jam × {idr(sim?.dryRatePerHour ?? 0)}</div>}
           </div>
           {state?.error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{state.error}</p>}
           {wlState?.error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{wlState.error}</p>}
@@ -317,22 +329,22 @@ export function BookingForm(props: {
               </button>
             )}
           </div>
-          <p className="mt-3 text-xs text-zinc-500">Jadwal langsung ditahan untuk Anda. Bila dokumen sudah diverifikasi, Anda bisa langsung membayar.</p>
+          <p className="mt-3 text-xs text-slate-500">Jadwal langsung ditahan untuk Anda. Bila dokumen sudah diverifikasi, Anda bisa langsung membayar.</p>
         </div>
         {lease === "WET" && moved && moved.others.length > 0 && (
-          <div className="rounded-xl border border-blue-200 bg-white p-5 dark:border-blue-900 dark:bg-zinc-900">
+          <div className="rounded-xl border border-brand-200 bg-white p-5 dark:border-brand-900 dark:bg-slate-900">
             <h3 className="mb-1 font-semibold">Jadwal kosong lainnya</h3>
-            <p className="mb-2 text-xs text-zinc-500">Jenis simulator sama, instruktur tersedia.</p>
+            <p className="mb-2 text-xs text-slate-500">Jenis simulator sama, instruktur tersedia.</p>
             <ul className="space-y-1 text-sm">
               {[moved.to, ...moved.others].map((r) => {
                 const current = r.date === date && r.session === session && r.simulatorId === sim?.id;
                 return (
                   <li key={r.simulatorId + r.date + r.session}>
-                    <button type="button" className={cn("w-full rounded px-2 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800", current && "ring-2 ring-blue-600")} onClick={() => pick(r)}>
+                    <button type="button" className={cn("w-full rounded px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800", current && "ring-2 ring-brand-600")} onClick={() => pick(r)}>
                       <div className="font-medium">
                         {dayLabel(r.date)} · {SESSION_LABEL[r.session].split(" ")[0]} · {r.simulatorName}
                       </div>
-                      <div className="text-xs text-zinc-500">
+                      <div className="text-xs text-slate-500">
                         {r.reason}
                         {r.instructor ? ` · Instruktur: ${r.instructor.name}` : ""} · {r.free} kursi
                       </div>
@@ -360,9 +372,9 @@ function shift(key: string, n: number) {
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+    <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <h2 className="mb-3 flex items-center gap-2 font-semibold">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-700 text-xs text-white">{n}</span>
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-700 text-xs text-white">{n}</span>
         {title}
       </h2>
       {children}
@@ -370,22 +382,27 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-function Choice({ name, value, onChange, options }: { name: string; value: string; onChange: (v: string) => void; options: { value: string; label: string; hint?: string }[] }) {
+function Choice({ name, value, onChange, options }: { name: string; value: string; onChange: (v: string) => void; options: { value: string; label: string; hint?: string; logo?: string }[] }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-2.5 sm:grid-cols-2">
       {options.map((o) => (
         <label
           key={o.value}
           className={cn(
-            "flex cursor-pointer flex-col rounded-lg border px-3 py-2",
-            value === o.value ? "border-blue-600 bg-blue-50 dark:bg-blue-950" : "border-zinc-200 hover:border-zinc-400 dark:border-zinc-700",
+            "flex cursor-pointer flex-col rounded-2xl border bg-white px-4 py-3 transition",
+            value === o.value ? "border-brand-600 bg-brand-50/60 shadow-[0_0_0_3px_rgb(29_86_220/0.12)]" : "border-slate-200 hover:border-brand-300 hover:bg-slate-50",
           )}
         >
-          <span className="flex items-center gap-2 text-sm font-medium">
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
-            {o.label}
+          <span className="flex items-center gap-3 text-sm font-medium text-slate-800">
+            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="accent-brand-700" />
+            {o.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={o.logo} alt={o.label} className="h-8 w-auto object-contain" />
+            ) : (
+              o.label
+            )}
           </span>
-          {o.hint && <span className="ml-6 text-xs text-zinc-500">{o.hint}</span>}
+          {o.hint && <span className="ml-7 mt-0.5 text-xs text-slate-500">{o.hint}</span>}
         </label>
       ))}
     </div>
@@ -395,7 +412,7 @@ function Choice({ name, value, onChange, options }: { name: string; value: strin
 function Row({ k, v }: { k: string; v: string }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-zinc-500">{k}</dt>
+      <dt className="text-slate-500">{k}</dt>
       <dd className="text-right font-medium">{v}</dd>
     </div>
   );

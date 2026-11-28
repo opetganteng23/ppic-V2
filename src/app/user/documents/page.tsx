@@ -32,8 +32,8 @@ export default async function DocumentsPage() {
           {reqWet.map((t) => {
             const st = status(t);
             return (
-              <li key={t} className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800">
-                <span>{DOC_LABEL[t]} <span className="text-xs text-zinc-500">{reqDry.includes(t) ? "(semua booking)" : "(wet lease)"}</span></span>
+              <li key={t} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
+                <span>{DOC_LABEL[t]} <span className="text-xs text-slate-500">{reqDry.includes(t) ? "(semua booking)" : "(wet lease)"}</span></span>
                 <span className={st.tone === "green" ? "text-emerald-700" : st.tone === "amber" ? "text-amber-700" : "text-red-700"}>{st.text}</span>
               </li>
             );
@@ -56,10 +56,10 @@ export default async function DocumentsPage() {
                   </Td>
                   <Td>
                     <StatusBadge status={d.status} />
-                    {d.reviewNote && <div className="text-xs text-zinc-500">{d.reviewNote}</div>}
+                    {d.reviewNote && <div className="text-xs text-slate-500">{d.reviewNote}</div>}
                   </Td>
                   <Td>
-                    <a href={`/api/files/document/${d.id}`} className="text-blue-700 hover:underline" target="_blank">
+                    <a href={`/api/files/document/${d.id}`} className="text-brand-700 hover:underline" target="_blank">
                       Lihat
                     </a>
                   </Td>
@@ -67,7 +67,7 @@ export default async function DocumentsPage() {
               );
             })}
           </Table>
-          {history.length > 0 && <p className="mt-4 text-xs text-zinc-500">{history.length} versi lama tersimpan (terakhir diganti {fmtDateTime(history[0].supersededAt)}).</p>}
+          {history.length > 0 && <p className="mt-4 text-xs text-slate-500">{history.length} versi lama tersimpan (terakhir diganti {fmtDateTime(history[0].supersededAt)}).</p>}
         </Card>
         <Card title="Unggah / perbarui dokumen">
           <ActionForm action={uploadDocumentAction} resetOnSuccess>
@@ -80,7 +80,7 @@ export default async function DocumentsPage() {
             <Input type="file" name="file" label="File" accept=".pdf,.png,.jpg,.jpeg" required hint="PDF/PNG/JPG, maks 5 MB" />
             <SubmitButton>Unggah</SubmitButton>
           </ActionForm>
-          <p className="mt-3 text-xs text-zinc-500">Mengunggah dokumen jenis yang sama akan menggantikan versi sebelumnya dan perlu diverifikasi ulang. Anda akan diingatkan 30, 14, 7, dan 1 hari sebelum dokumen kedaluwarsa.</p>
+          <p className="mt-3 text-xs text-slate-500">Mengunggah dokumen jenis yang sama akan menggantikan versi sebelumnya dan perlu diverifikasi ulang. Anda akan diingatkan 30, 14, 7, dan 1 hari sebelum dokumen kedaluwarsa.</p>
         </Card>
       </div>
     </>

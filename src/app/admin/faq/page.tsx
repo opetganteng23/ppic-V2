@@ -29,10 +29,10 @@ export default async function FaqPage() {
         </Card>
         <Card title="Pertanyaan terbaru pengunjung">
           <ul className="space-y-2 text-sm">
-            {recent.map((m) => <li key={m.id}><span className="text-xs text-zinc-500">{fmtDateTime(m.createdAt)}</span><br />{m.content}</li>)}
-            {recent.length === 0 && <li className="text-zinc-500">Belum ada.</li>}
+            {recent.map((m) => <li key={m.id}><span className="text-xs text-slate-500">{fmtDateTime(m.createdAt)}</span><br />{m.content}</li>)}
+            {recent.length === 0 && <li className="text-slate-500">Belum ada.</li>}
           </ul>
-          <p className="mt-3 text-xs text-zinc-500">Pakai daftar ini untuk menambah jawaban yang belum ada di FAQ.</p>
+          <p className="mt-3 text-xs text-slate-500">Pakai daftar ini untuk menambah jawaban yang belum ada di FAQ.</p>
         </Card>
       </div>
     </>

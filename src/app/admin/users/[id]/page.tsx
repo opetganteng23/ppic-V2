@@ -38,7 +38,7 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
                   <Td>{d.documentNumber ?? "-"}</Td>
                   <Td>{fmtShortDate(d.expiresAt)}</Td>
                   <Td><StatusBadge status={d.status} /></Td>
-                  <Td><a href={`/api/files/document/${d.id}`} target="_blank" className="text-blue-700 hover:underline">Buka</a></Td>
+                  <Td><a href={`/api/files/document/${d.id}`} target="_blank" className="text-brand-700 hover:underline">Buka</a></Td>
                 </tr>
               ))}
             </Table>
@@ -47,7 +47,7 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
             <Table head={["Kode", "Layanan", "Jadwal", "Status"]}>
               {u.bookings.map((b) => (
                 <tr key={b.id}>
-                  <Td><Link href={`/admin/bookings/${b.id}`} className="text-blue-700 hover:underline">{b.code}</Link></Td>
+                  <Td><Link href={`/admin/bookings/${b.id}`} className="text-brand-700 hover:underline">{b.code}</Link></Td>
                   <Td>{b.leaseType === "WET" ? b.program?.name : "Dry"} · {b.simulator.code}</Td>
                   <Td>{fmtRange(b.startAt, b.endAt)}</Td>
                   <Td><StatusBadge status={b.status} label={STATUS_LABEL[b.status]} /></Td>
@@ -65,9 +65,9 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
             <Select name="companyId" label="Perusahaan" defaultValue={u.companyId ?? ""} options={[{ value: "", label: "— tidak terhubung —" }, ...companies.map((c) => ({ value: c.id, label: c.name }))]} />
             <Select name="companyRole" label="Peran di perusahaan" defaultValue={u.companyRole ?? "MEMBER"} options={[{ value: "MEMBER", label: "Anggota" }, { value: "MANAGER", label: "Manajer (boleh booking untuk anggota)" }]} />
             <SubmitButton>Simpan</SubmitButton>
-            <p className="text-xs text-zinc-500">Mengubah peran/status langsung mengeluarkan sesi pengguna ini.</p>
+            <p className="text-xs text-slate-500">Mengubah peran/status langsung mengeluarkan sesi pengguna ini.</p>
           </ActionForm>
-          {u.company && <p className="mt-3 text-sm"><Link href={`/admin/companies/${u.company.id}`} className="text-blue-700 hover:underline">Buka {u.company.name}</Link></p>}
+          {u.company && <p className="mt-3 text-sm"><Link href={`/admin/companies/${u.company.id}`} className="text-brand-700 hover:underline">Buka {u.company.name}</Link></p>}
         </Card>
         {u.role === "INSTRUCTOR" && (
           <Card title="Pola kerja instruktur">

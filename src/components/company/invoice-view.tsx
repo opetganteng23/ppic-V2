@@ -48,8 +48,8 @@ export function CompanyInvoiceView({ inv, showProof }: { inv: Inv; showProof?: b
             ]}
           />
           <div className="mt-4 flex flex-wrap gap-3 text-sm">
-            <a href={`/api/company-invoices/${inv.id}`} target="_blank" className="text-blue-700 hover:underline">Unduh PDF {inv.status === "PAID" ? "kuitansi" : "invoice"}</a>
-            {showProof && inv.proofKey && <a href={`/api/files/company-invoice-proof/${inv.id}`} target="_blank" className="text-blue-700 hover:underline">Lihat bukti bayar</a>}
+            <a href={`/api/company-invoices/${inv.id}`} target="_blank" className="text-brand-700 hover:underline">Unduh PDF {inv.status === "PAID" ? "kuitansi" : "invoice"}</a>
+            {showProof && inv.proofKey && <a href={`/api/files/company-invoice-proof/${inv.id}`} target="_blank" className="text-brand-700 hover:underline">Lihat bukti bayar</a>}
           </div>
         </Card>
       </div>

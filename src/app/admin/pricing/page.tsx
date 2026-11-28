@@ -15,7 +15,7 @@ export default async function PricingPage() {
     prisma.discountCode.findMany({ orderBy: { createdAt: "desc" } }),
   ]);
   const programForm = (p?: (typeof programs)[number]) => (
-    <ActionForm key={p?.id ?? "new"} action={saveProgramAction} resetOnSuccess={!p} className="grid items-end gap-2 space-y-0 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800 sm:grid-cols-8">
+    <ActionForm key={p?.id ?? "new"} action={saveProgramAction} resetOnSuccess={!p} className="grid items-end gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-8">
       {p && <input type="hidden" name="programId" value={p.id} />}
       <Select name="category" label="Pesawat" defaultValue={p?.category} options={[{ value: "BOEING", label: "Boeing" }, { value: "AIRBUS", label: "Airbus" }]} />
       <Input name="code" label="Kode" defaultValue={p?.code} placeholder="B737-PPC" />
@@ -43,19 +43,19 @@ export default async function PricingPage() {
           <ul className="grid gap-1 text-sm sm:grid-cols-2">
             {sims.map((s) => <li key={s.id}>{s.name}: <b>{s.dryRatePerHour ? `${fmtIdr(s.dryRatePerHour)} / jam` : "tidak dibuka"}</b></li>)}
           </ul>
-          <p className="mt-2 text-xs text-zinc-500">Ubah di menu Simulator & maintenance. Harga khusus per perusahaan diatur di menu Perusahaan.</p>
+          <p className="mt-2 text-xs text-slate-500">Ubah di menu Simulator & maintenance. Harga khusus per perusahaan diatur di menu Perusahaan.</p>
         </Card>
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
           <Card title="Kode diskon">
             <Table head={["Kode", "Potongan", "Dipakai", "Berlaku s/d", "Status", ""]}>
               {codes.map((c) => (
                 <tr key={c.code}>
-                  <Td><b>{c.code}</b><div className="text-xs text-zinc-500">{c.description}</div></Td>
+                  <Td><b>{c.code}</b><div className="text-xs text-slate-500">{c.description}</div></Td>
                   <Td>{c.percentOff ? `${c.percentOff}%` : fmtIdr(c.amountOff)}</Td>
                   <Td>{c.usedCount}{c.maxUses ? ` / ${c.maxUses}` : ""}</Td>
                   <Td>{fmtDateTime(c.validTo)}</Td>
                   <Td><StatusBadge status={c.isActive ? "APPROVED" : "CANCELLED"} label={c.isActive ? "aktif" : "nonaktif"} /></Td>
-                  <Td><form action={toggleDiscountAction.bind(null, c.code, !c.isActive)}><button className="text-xs text-blue-700 hover:underline">{c.isActive ? "Nonaktifkan" : "Aktifkan"}</button></form></Td>
+                  <Td><form action={toggleDiscountAction.bind(null, c.code, !c.isActive)}><button className="text-xs text-brand-700 hover:underline">{c.isActive ? "Nonaktifkan" : "Aktifkan"}</button></form></Td>
                 </tr>
               ))}
             </Table>

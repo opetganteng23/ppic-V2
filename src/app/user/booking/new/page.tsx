@@ -1,3 +1,4 @@
+import { getAircraftLogos } from "@/lib/aircraft-logos";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { PageHeader, Alert } from "@/components/ui";
@@ -11,6 +12,7 @@ export const metadata = { title: "Booking baru" };
 
 export default async function NewBookingPage({ searchParams }: PageProps<"/user/booking/new">) {
   const me = await requireRole("USER");
+  const logos = await getAircraftLogos();
   const sp = await searchParams;
   const [simulators, programs, user] = await Promise.all([
     prisma.simulator.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { deviceType: "asc" }, { name: "asc" }] }),
@@ -34,6 +36,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/user/
         </div>
       )}
       <BookingForm
+        logoSrc={Object.fromEntries((["BOEING", "AIRBUS"] as const).map((c) => [c, logos[c] ? `/api/aircraft-logo/${c.toLowerCase()}?v=${logos[c]!.v}` : `/brand/${c.toLowerCase()}.svg`]))}
         simulators={simulators.map((s) => ({ id: s.id, name: s.name, category: s.category, deviceType: s.deviceType, seatCount: s.seatCount, dryRatePerHour: s.dryRatePerHour }))}
         programs={programs.map((p) => ({ id: p.id, name: p.name, category: p.category, deviceType: p.deviceType, price: p.pricePerPersonSession, description: p.description }))}
         minDate={minDate}

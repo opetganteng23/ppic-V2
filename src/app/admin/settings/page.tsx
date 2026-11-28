@@ -4,18 +4,20 @@ import { getBusinessSettings, refundPolicyText } from "@/lib/settings";
 import { Card, PageHeader, Table, Td } from "@/components/ui";
 import { ActionForm, Input, Select, SubmitButton } from "@/components/forms";
 import { fmtDateTime } from "@/lib/time";
-import { saveBusinessSettingsAction, saveCompanyDocTypesAction, saveTraineeDocRulesAction } from "../actions";
+import { saveAircraftLogoAction, saveBusinessSettingsAction, saveCompanyDocTypesAction, saveTraineeDocRulesAction } from "../actions";
+import { getAircraftLogos } from "@/lib/aircraft-logos";
+import { AircraftLogo } from "@/components/aircraft-logo";
 import { getCompanyDocTypes, getTraineeRules } from "@/lib/doc-settings";
 import { DOC_LABEL, TRAINEE_DOC_TYPES } from "@/lib/documents";
 
 const LEVELS = [{ value: "NONE", label: "Tidak wajib" }, { value: "WET", label: "Wajib untuk wet (training)" }, { value: "ALL", label: "Wajib semua booking" }];
-const sel = "rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900";
+const sel = "rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900";
 
 export const metadata = { title: "Pengaturan" };
 
 export default async function SettingsPage() {
   await requireRole("ADMIN");
-  const [s, rules, companyDocs] = await Promise.all([getBusinessSettings(), getTraineeRules(), getCompanyDocTypes()]);
+  const [s, rules, companyDocs, logos] = await Promise.all([getBusinessSettings(), getTraineeRules(), getCompanyDocTypes(), getAircraftLogos()]);
   const docRows = [...companyDocs, ...Array.from({ length: 3 }, () => null)];
   const history = await prisma.auditLog.findMany({ where: { action: "SETTINGS_UPDATED" }, include: { actor: { include: { profile: true } } }, orderBy: { createdAt: "desc" }, take: 20 });
   return (
@@ -38,7 +40,7 @@ export default async function SettingsPage() {
               <Input name="ppnPercent" type="number" min={0} max={100} label="PPN (%)" defaultValue={s.ppnPercent} hint="0 = tanpa PPN" />
               <Select name="pricesIncludeTax" label="Harga di katalog" defaultValue={s.pricesIncludeTax ? "1" : "0"} options={[{ value: "1", label: "Sudah termasuk PPN" }, { value: "0", label: "Belum termasuk (PPN ditambahkan)" }]} />
             </div>
-            <p className="text-xs text-zinc-500">Perubahan berlaku untuk booking/pembatalan berikutnya. Invoice lama tetap memakai PPN saat booking dibuat.</p>
+            <p className="text-xs text-slate-500">Perubahan berlaku untuk booking/pembatalan berikutnya. Invoice lama tetap memakai PPN saat booking dibuat.</p>
             <SubmitButton>Simpan pengaturan</SubmitButton>
           </ActionForm>
         </Card>
@@ -47,8 +49,26 @@ export default async function SettingsPage() {
           <p className="mt-2 text-sm">PPN {s.ppnPercent}% ({s.pricesIncludeTax ? "sudah termasuk dalam harga" : "ditambahkan di atas harga"}).</p>
         </Card>
       </div>
+      <Card title="Logo pabrikan pesawat" className="mt-6">
+        <p className="mb-4 text-sm text-slate-600">Tampil di halaman depan, katalog, dan pilihan simulator. Unggah file logo resmi (PNG berlatar transparan paling bagus). Selama belum diunggah, nama pabrikan tampil sebagai teks.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(["BOEING", "AIRBUS"] as const).map((cat) => (
+            <div key={cat} className="rounded-xl border border-slate-200 p-4">
+              <div className="mb-3 grid h-20 place-items-center rounded-lg bg-slate-50"><AircraftLogo category={cat} logos={logos} className="h-12" /></div>
+              <ActionForm action={saveAircraftLogoAction} resetOnSuccess className="space-y-3">
+                <input type="hidden" name="category" value={cat} />
+                <Input type="file" name="file" label={`Logo ${cat === "BOEING" ? "Boeing" : "Airbus"}`} accept=".png,.jpg,.jpeg" />
+                <div className="flex gap-2">
+                  <SubmitButton variant="secondary">Unggah</SubmitButton>
+                  {logos[cat] && <button name="remove" value="1" className="rounded-xl px-3 text-sm text-red-600 hover:bg-red-50">Hapus</button>}
+                </div>
+              </ActionForm>
+            </div>
+          ))}
+        </div>
+      </Card>
       <Card title="Dokumen wajib peserta" className="mt-6">
-        <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">Dicek saat booking dibuat dan saat admin menyetujui. &quot;Lewat perusahaan&quot; berlaku untuk peserta yang dibooking atas nama perusahaan. KTP dan paspor saling menggantikan.</p>
+        <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">Dicek saat booking dibuat dan saat admin menyetujui. &quot;Lewat perusahaan&quot; berlaku untuk peserta yang dibooking atas nama perusahaan. KTP dan paspor saling menggantikan.</p>
         <ActionForm action={saveTraineeDocRulesAction}>
           <Table head={["Dokumen", "Perorangan", "Lewat perusahaan", "Bermasa berlaku"]}>
             {TRAINEE_DOC_TYPES.map((t) => (
@@ -64,7 +84,7 @@ export default async function SettingsPage() {
         </ActionForm>
       </Card>
       <Card title="Dokumen pendaftaran perusahaan" className="mt-6">
-        <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">Diunggah sekali oleh PIC perusahaan, lalu diverifikasi admin sebelum perusahaan boleh ditagih lewat invoice. Isi baris kosong untuk menambah jenis dokumen.</p>
+        <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">Diunggah sekali oleh PIC perusahaan, lalu diverifikasi admin sebelum perusahaan boleh ditagih lewat invoice. Isi baris kosong untuk menambah jenis dokumen.</p>
         <ActionForm action={saveCompanyDocTypesAction}>
           <input type="hidden" name="rows" value={docRows.length} />
           <Table head={["Nama dokumen", "Berlaku untuk", "Wajib", "Bermasa berlaku", "Hapus"]}>

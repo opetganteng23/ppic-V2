@@ -21,7 +21,7 @@ export default async function CompaniesPage() {
           <Table head={["Nama", "Status", "Jenis", "Anggota", "Booking", "Cara bayar"]}>
             {companies.map((c) => (
               <tr key={c.id}>
-                <Td><Link href={`/admin/companies/${c.id}`} className="font-medium text-blue-700 hover:underline">{c.name}</Link></Td>
+                <Td><Link href={`/admin/companies/${c.id}`} className="font-medium text-brand-700 hover:underline">{c.name}</Link></Td>
                 <Td><Badge tone={({ DRAFT: "gray", PENDING: "amber", APPROVED: "green", REJECTED: "red" } as const)[c.status]}>{COMPANY_STATUS_LABEL[c.status]}</Badge></Td>
                 <Td>{COMPANY_KIND_LABEL[c.kind]}</Td>
                 <Td>{c._count.members}</Td>

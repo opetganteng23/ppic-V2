@@ -97,7 +97,7 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
 
 export async function logoutAction() {
   await endSession();
-  redirect("/login");
+  redirect("/");
 }
 
 export async function resendOtpAction(): Promise<ActionState> {

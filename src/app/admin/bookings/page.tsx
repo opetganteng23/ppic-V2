@@ -24,21 +24,21 @@ export default async function AdminBookings({ searchParams }: PageProps<"/admin/
       <PageHeader title="Booking" actions={<ButtonLink href="/admin/bookings/new">+ Booking atas nama pengguna</ButtonLink>} />
       <Card>
         <form className="mb-4 flex flex-wrap gap-2 text-sm">
-          <input name="q" defaultValue={q} placeholder="Cari kode / nama" className="rounded-lg border border-zinc-300 px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-950" />
-          <select name="status" defaultValue={status ?? ""} className="rounded-lg border border-zinc-300 px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-950">
+          <input name="q" defaultValue={q} placeholder="Cari kode / nama" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950" />
+          <select name="status" defaultValue={status ?? ""} className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950">
             <option value="">Semua status</option>
             {Object.entries(STATUS_LABEL).map(([k, v]) => (
               <option key={k} value={k}>{v}</option>
             ))}
           </select>
-          <button className="rounded-lg bg-zinc-800 px-3 py-1.5 text-white">Filter</button>
+          <button className="rounded-lg bg-slate-800 px-3 py-1.5 text-white">Filter</button>
         </form>
         <Table head={["Kode", "Peserta", "Layanan", "Jadwal", "Biaya", "Status"]} empty="Tidak ada booking">
           {rows.map((b) => (
             <tr key={b.id}>
-              <Td><Link href={`/admin/bookings/${b.id}`} className="font-medium text-blue-700 hover:underline">{b.code}</Link></Td>
-              <Td>{b.user.profile?.fullName}<div className="text-xs text-zinc-500">{b.user.profile?.companyName}</div></Td>
-              <Td>{b.leaseType === "WET" ? `Wet – ${b.program?.name}` : "Dry"}<div className="text-xs text-zinc-500">{b.simulator.name}</div></Td>
+              <Td><Link href={`/admin/bookings/${b.id}`} className="font-medium text-brand-700 hover:underline">{b.code}</Link></Td>
+              <Td>{b.user.profile?.fullName}<div className="text-xs text-slate-500">{b.user.profile?.companyName}</div></Td>
+              <Td>{b.leaseType === "WET" ? `Wet – ${b.program?.name}` : "Dry"}<div className="text-xs text-slate-500">{b.simulator.name}</div></Td>
               <Td>{fmtRange(b.startAt, b.endAt)}</Td>
               <Td>{fmtIdr(b.priceAmount)}</Td>
               <Td><StatusBadge status={b.status} label={STATUS_LABEL[b.status]} /></Td>

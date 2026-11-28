@@ -55,7 +55,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
           <Card title="Detail">
             <DL
               items={[
-                ["Peserta", <Link key="u" href={`/admin/users/${b.userId}`} className="text-blue-700 hover:underline">{b.user.profile?.fullName ?? b.user.username}</Link>],
+                ["Peserta", <Link key="u" href={`/admin/users/${b.userId}`} className="text-brand-700 hover:underline">{b.user.profile?.fullName ?? b.user.username}</Link>],
                 ["Status profil", <StatusBadge key="s" status={b.user.profile?.status ?? "PENDING"} />],
                 ["Perusahaan", b.company?.name ?? b.user.profile?.companyName],
                 ["Dibuat oleh", b.createdById === b.userId ? "Pengguna sendiri" : (b.createdBy.profile?.fullName ?? b.createdBy.username)],
@@ -80,7 +80,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
             <ul className="mt-3 space-y-1 text-sm">
               {(b.user.profile?.documents ?? []).map((d) => (
                 <li key={d.id} className="flex justify-between gap-2">
-                  <a href={`/api/files/document/${d.id}`} target="_blank" className="text-blue-700 hover:underline">{DOC_LABEL[d.type]} {d.documentNumber ? `(${d.documentNumber})` : ""}</a>
+                  <a href={`/api/files/document/${d.id}`} target="_blank" className="text-brand-700 hover:underline">{DOC_LABEL[d.type]} {d.documentNumber ? `(${d.documentNumber})` : ""}</a>
                   <span className="text-xs">s/d {fmtShortDate(d.expiresAt)} <StatusBadge status={d.status} /></span>
                 </li>
               ))}
@@ -91,16 +91,16 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
             {b.billedToCompany && (
               <p className="mb-2 text-sm">
                 Ditagihkan ke {b.company?.name} (invoice perusahaan).{" "}
-                {b.companyInvoice ? <Link href={`/finance/invoices/${b.companyInvoice.id}`} className="text-blue-700 hover:underline">{b.companyInvoice.number} · {INVOICE_STATUS_LABEL[b.companyInvoice.status]}</Link> : <span className="text-zinc-500">Belum diinvoice.</span>}
+                {b.companyInvoice ? <Link href={`/finance/invoices/${b.companyInvoice.id}`} className="text-brand-700 hover:underline">{b.companyInvoice.number} · {INVOICE_STATUS_LABEL[b.companyInvoice.status]}</Link> : <span className="text-slate-500">Belum diinvoice.</span>}
               </p>
             )}
-            {b.payments.length === 0 && !b.billedToCompany && <p className="text-sm text-zinc-500">Belum ada tagihan.</p>}
+            {b.payments.length === 0 && !b.billedToCompany && <p className="text-sm text-slate-500">Belum ada tagihan.</p>}
             <ul className="space-y-2 text-sm">
               {b.payments.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{p.kind} · {fmtIdr(p.amount)} · {p.method} · <a href={`/api/invoices/${p.id}`} target="_blank" className="text-blue-700 hover:underline">{p.invoiceNumber}</a></span>
+                  <span>{p.kind} · {fmtIdr(p.amount)} · {p.method} · <a href={`/api/invoices/${p.id}`} target="_blank" className="text-brand-700 hover:underline">{p.invoiceNumber}</a></span>
                   <span className="flex items-center gap-2">
-                    {p.proofKey && <a href={`/api/files/payment/${p.id}`} target="_blank" className="text-blue-700 hover:underline">Bukti</a>}
+                    {p.proofKey && <a href={`/api/files/payment/${p.id}`} target="_blank" className="text-brand-700 hover:underline">Bukti</a>}
                     <StatusBadge status={p.status} />
                   </span>
                 </li>
@@ -110,16 +110,16 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
 
           {assist && (
             <Card title="Asisten jadwal">
-              <p className="mb-3 text-sm text-zinc-500">
+              <p className="mb-3 text-sm text-slate-500">
                 {maintenanceHere ? "Simulator ini maintenance di jadwal booking. " : ""}Jadwal kosong terdekat di jenis simulator yang sama bila booking perlu dipindah, lengkap dengan instruktur yang bebas.
               </p>
-              {assist.suggestions.length === 0 && <p className="text-sm text-zinc-500">Tidak ada alternatif dalam 3 minggu ke depan.</p>}
+              {assist.suggestions.length === 0 && <p className="text-sm text-slate-500">Tidak ada alternatif dalam 3 minggu ke depan.</p>}
               <ul className="space-y-2">
                 {assist.suggestions.map((sg) => (
-                  <li key={sg.simulatorId + sg.date + sg.session} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 p-2 text-sm dark:border-zinc-800">
+                  <li key={sg.simulatorId + sg.date + sg.session} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2 text-sm dark:border-slate-800">
                     <div>
                       <div className="font-medium">{sg.date} · {sg.sessionLabel} · {sg.simulatorName} ({sg.deviceType})</div>
-                      <div className="text-xs text-zinc-500">{sg.reason}{sg.instructor ? ` · Instruktur: ${sg.instructor.name}` : ""} · {sg.free} kursi kosong</div>
+                      <div className="text-xs text-slate-500">{sg.reason}{sg.instructor ? ` · Instruktur: ${sg.instructor.name}` : ""} · {sg.free} kursi kosong</div>
                     </div>
                     <ActionForm action={applySuggestionAction} confirm={`Pindahkan ${b.code} ke ${sg.simulatorName}, ${sg.date} ${sg.sessionLabel}? Peserta akan diberi tahu.`} className="space-y-0">
                       <input type="hidden" name="bookingId" value={b.id} />
@@ -137,7 +137,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
           <Card title="Riwayat">
             <ul className="space-y-1 text-sm">
               {logs.map((l) => (
-                <li key={l.id}><span className="text-zinc-500">{fmtDateTime(l.createdAt)}</span> · {l.action} {l.actor ? `oleh ${l.actor.profile?.fullName ?? l.actor.username}` : "(sistem)"} {l.message ? `— ${l.message}` : ""}</li>
+                <li key={l.id}><span className="text-slate-500">{fmtDateTime(l.createdAt)}</span> · {l.action} {l.actor ? `oleh ${l.actor.profile?.fullName ?? l.actor.username}` : "(sistem)"} {l.message ? `— ${l.message}` : ""}</li>
               ))}
             </ul>
           </Card>
@@ -178,7 +178,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
                 />
                 <SubmitButton variant="secondary">Tugaskan</SubmitButton>
               </ActionForm>
-              <p className="mt-2 text-xs text-zinc-500">Sistem otomatis menugaskan instruktur yang tersedia dengan beban paling ringan saat booking disetujui. Admin boleh memilih instruktur di luar hari/sesi kerjanya (tercatat di log), tapi yang cuti atau sudah mengajar di jam itu ditolak sistem.</p>
+              <p className="mt-2 text-xs text-slate-500">Sistem otomatis menugaskan instruktur yang tersedia dengan beban paling ringan saat booking disetujui. Admin boleh memilih instruktur di luar hari/sesi kerjanya (tercatat di log), tapi yang cuti atau sudah mengajar di jam itu ditolak sistem.</p>
             </Card>
           )}
 
@@ -212,7 +212,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
               <ActionForm action={cancelBookingAdminAction} confirm="Batalkan booking ini? Slot akan dilepas.">
                 <input type="hidden" name="bookingId" value={b.id} />
                 <Textarea name="reason" label="Alasan" />
-                <p className="text-xs text-zinc-500">Pembatalan oleh PPI: refund {settings.staffCancelRefundPercent}% untuk pembayaran yang sudah masuk (sesuai Pengaturan).</p>
+                <p className="text-xs text-slate-500">Pembatalan oleh PPI: refund {settings.staffCancelRefundPercent}% untuk pembayaran yang sudah masuk (sesuai Pengaturan).</p>
                 <SubmitButton variant="danger" className="w-full">Batalkan booking</SubmitButton>
               </ActionForm>
             </Card>

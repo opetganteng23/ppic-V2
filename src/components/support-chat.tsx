@@ -10,15 +10,15 @@ const fmt = (iso: string) =>
 export function MessageList({ items, viewer, empty }: { items: ChatItem[]; viewer: Viewer; empty?: string }) {
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [items.length]);
-  if (!items.length) return <p className="p-3 text-sm text-zinc-500">{empty ?? "Belum ada pesan."}</p>;
+  if (!items.length) return <p className="p-3 text-sm text-slate-500">{empty ?? "Belum ada pesan."}</p>;
   return (
     <div className="space-y-2 p-3 text-sm">
       {items.map((m) => {
         const mine = viewer === "staff" ? m.fromStaff : !m.fromStaff;
         return (
           <div key={m.id} className={mine ? "ml-10" : "mr-10"}>
-            <div className={`whitespace-pre-wrap rounded-lg p-2 ${mine ? "bg-blue-50 dark:bg-blue-950" : "bg-zinc-100 dark:bg-zinc-800"}`}>{m.body}</div>
-            <div className={`mt-0.5 text-[11px] text-zinc-500 ${mine ? "text-right" : ""}`}>{m.author} · {fmt(m.createdAt)}</div>
+            <div className={`whitespace-pre-wrap rounded-lg p-2 ${mine ? "bg-brand-50 dark:bg-brand-950" : "bg-slate-100 dark:bg-slate-800"}`}>{m.body}</div>
+            <div className={`mt-0.5 text-[11px] text-slate-500 ${mine ? "text-right" : ""}`}>{m.author} · {fmt(m.createdAt)}</div>
           </div>
         );
       })}
@@ -78,9 +78,9 @@ export function Conversation({ endpoint, viewer, token, className, empty, onRead
     <div className={`flex min-h-0 flex-col ${className ?? ""}`}>
       <div className="min-h-0 flex-1 overflow-y-auto"><MessageList items={items} viewer={viewer} empty={empty} /></div>
       {err && <p className="px-3 text-xs text-red-600">{err}</p>}
-      <form onSubmit={send} className="flex gap-2 border-t border-zinc-200 p-2 dark:border-zinc-700">
-        <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} rows={2} maxLength={2000} placeholder="Tulis pesan… (Enter untuk kirim)" className="flex-1 resize-none rounded-md border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-600 dark:bg-zinc-800" />
-        <button disabled={busy} className="rounded-md bg-blue-700 px-3 text-sm text-white disabled:opacity-50">Kirim</button>
+      <form onSubmit={send} className="flex gap-2 border-t border-slate-200 p-2 dark:border-slate-700">
+        <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} rows={2} maxLength={2000} placeholder="Tulis pesan… (Enter untuk kirim)" className="flex-1 resize-none rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800" />
+        <button disabled={busy} className="rounded-md bg-brand-700 px-3 text-sm text-white disabled:opacity-50">Kirim</button>
       </form>
     </div>
   );

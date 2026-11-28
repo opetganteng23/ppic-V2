@@ -20,10 +20,10 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 const h1 = (n: number) => n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
-const sel = "rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900";
+const sel = "rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900";
 
 function Delta({ v }: { v: number | null }) {
-  if (v == null) return <span className="text-zinc-500">tidak ada data periode lalu</span>;
+  if (v == null) return <span className="text-slate-500">tidak ada data periode lalu</span>;
   return <span className={v >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>{v >= 0 ? "▲" : "▼"} {h1(Math.abs(v))}% vs periode lalu</span>;
 }
 
@@ -54,40 +54,40 @@ export default async function ReportPage(props: PageProps<"/report">) {
         }
       />
 
-      <form className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+      <form className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
         <input type="hidden" name="tab" value={tab} />
-        <label className="text-xs text-zinc-500">Dari<input type="date" name="from" defaultValue={f.from} className={cn(sel, "mt-1 block")} /></label>
-        <label className="text-xs text-zinc-500">Sampai<input type="date" name="to" defaultValue={f.to} className={cn(sel, "mt-1 block")} /></label>
-        <label className="text-xs text-zinc-500">Pelanggan
+        <label className="text-xs text-slate-500">Dari<input type="date" name="from" defaultValue={f.from} className={cn(sel, "mt-1 block")} /></label>
+        <label className="text-xs text-slate-500">Sampai<input type="date" name="to" defaultValue={f.to} className={cn(sel, "mt-1 block")} /></label>
+        <label className="text-xs text-slate-500">Pelanggan
           <select name="segment" defaultValue={f.segment ?? ""} className={cn(sel, "mt-1 block")}>
             <option value="">Semua</option>
             {SEGMENTS.map((s) => <option key={s} value={s}>{SEGMENT_LABEL[s]}</option>)}
           </select>
         </label>
-        <label className="text-xs text-zinc-500">Pesawat
+        <label className="text-xs text-slate-500">Pesawat
           <select name="category" defaultValue={f.category ?? ""} className={cn(sel, "mt-1 block")}>
             <option value="">Semua</option>
             <option value="BOEING">Boeing</option>
             <option value="AIRBUS">Airbus</option>
           </select>
         </label>
-        <label className="text-xs text-zinc-500">Perusahaan
+        <label className="text-xs text-slate-500">Perusahaan
           <select name="company" defaultValue={f.companyId ?? ""} className={cn(sel, "mt-1 block max-w-56")}>
             <option value="">Semua</option>
             {r.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
-        <button className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">Terapkan</button>
+        <button className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white dark:bg-slate-100 dark:text-slate-900">Terapkan</button>
         <div className="ml-auto flex flex-wrap gap-1 text-xs">
           {([["7 hari", 6], ["30 hari", 29], ["90 hari", 89], ["12 bulan", 364]] as const).map(([l, d]) => (
-            <Link key={l} href={withFrom(addDaysKey(f.to, -d))} className="rounded-full border border-zinc-300 px-2.5 py-1 dark:border-zinc-700">{l}</Link>
+            <Link key={l} href={withFrom(addDaysKey(f.to, -d))} className="rounded-full border border-slate-300 px-2.5 py-1 dark:border-slate-700">{l}</Link>
           ))}
         </div>
       </form>
 
-      <nav className="mb-6 flex flex-wrap gap-1 border-b border-zinc-200 dark:border-zinc-800">
+      <nav className="mb-6 flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800">
         {TABS.map(([k, l]) => (
-          <Link key={k} href={`?${q}&tab=${k}`} className={cn("-mb-px border-b-2 px-3 py-2 text-sm", k === tab ? "border-blue-600 font-medium text-blue-700 dark:text-blue-400" : "border-transparent text-zinc-600 hover:text-zinc-900 dark:text-zinc-400")}>{l}</Link>
+          <Link key={k} href={`?${q}&tab=${k}`} className={cn("-mb-px border-b-2 px-3 py-2 text-sm", k === tab ? "border-brand-600 font-medium text-brand-700 dark:text-brand-400" : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400")}>{l}</Link>
         ))}
       </nav>
 
@@ -102,7 +102,7 @@ export default async function ReportPage(props: PageProps<"/report">) {
       <Card title="Data mentah (CSV)" className="mt-8">
         <div className="flex flex-wrap gap-4 text-sm">
           {[["bookings", "Booking"], ["payments", "Pembayaran"], ["users", "Pengguna"], ["audit", "Audit log"]].map(([t, l]) => (
-            <a key={t} href={`/api/reports/export?type=${t}&from=${f.from}&to=${f.to}`} className="text-blue-700 hover:underline">{l}</a>
+            <a key={t} href={`/api/reports/export?type=${t}&from=${f.from}&to=${f.to}`} className="text-brand-700 hover:underline">{l}</a>
           ))}
         </div>
       </Card>
@@ -145,13 +145,13 @@ function MiniTable({ head, rows, empty = "Belum ada data" }: { head: string[]; r
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500 dark:border-zinc-800">
+        <thead className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-slate-800">
           <tr>{head.map((h, i) => <th key={h} className={cn("py-2 pr-3 font-medium", i ? "text-right" : "text-left")}>{h}</th>)}</tr>
         </thead>
-        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {rows.length ? rows.map((r, i) => (
             <tr key={i}>{r.map((c, j) => <td key={j} className={cn("py-2 pr-3", j ? "whitespace-nowrap text-right tabular-nums" : "")}>{c}</td>)}</tr>
-          )) : <tr><td colSpan={head.length} className="py-6 text-center text-zinc-500">{empty}</td></tr>}
+          )) : <tr><td colSpan={head.length} className="py-6 text-center text-slate-500">{empty}</td></tr>}
         </tbody>
       </table>
     </div>
@@ -267,7 +267,7 @@ function Simulators({ r }: { r: Report }) {
             <tr key={s.id}><Td>{s.name}</Td><Td>{s.sessions}</Td><Td>{h1(s.used)} / {s.capacity}</Td><Td>{h1(s.downtime)} jam</Td><Td className="w-40"><Meter pct={s.utilization} /></Td><Td>{h1(s.availableUtil)}%</Td><Td>{fmtIdr(s.value)}</Td></tr>
           ))}
         </Table>
-        <p className="mt-2 text-xs text-zinc-500">Kapasitas = jumlah hari × 8 jam operasional. &quot;Utilisasi jam tersedia&quot; tidak menghitung jam maintenance.</p>
+        <p className="mt-2 text-xs text-slate-500">Kapasitas = jumlah hari × 8 jam operasional. &quot;Utilisasi jam tersedia&quot; tidak menghitung jam maintenance.</p>
       </Card>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Per sesi"><HBar rows={r.bySession.map((s) => ({ label: s.label, value: s.sessions, display: `${s.sessions} sesi` }))} /></Card>

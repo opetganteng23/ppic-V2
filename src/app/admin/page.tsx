@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { Alert, Card, PageHeader, Stat, StatusBadge, Table, Td } from "@/components/ui";
+import { Alert, Card, Stat, StatusBadge, Table, Td, WelcomeBanner, BannerLink } from "@/components/ui";
 import { STATUS_LABEL } from "@/lib/bookings";
 import { addDaysKey, msSince, fmtDateTime, fmtIdr, fmtRange, todayWib, wibToDate } from "@/lib/time";
 
@@ -27,7 +27,7 @@ export default async function AdminDashboard() {
   const cronStale = !lastCron || msSince(lastCron) > 26 * 3_600_000;
   return (
     <>
-      <PageHeader title="Dashboard admin" />
+      <WelcomeBanner title="Dashboard admin" subtitle="Antrean verifikasi, booking, dan kondisi simulator hari ini." actions={<BannerLink href="/admin/schedule">Lihat jadwal</BannerLink>} />
       {cronStale && (
         <div className="mb-4">
           <Alert tone="red">Job terjadwal (reminder, kedaluwarsa) belum berjalan dalam 26 jam terakhir{lastCron ? ` — terakhir ${fmtDateTime(new Date(lastCron))}` : ""}. Periksa Vercel Cron & CRON_SECRET.</Alert>
@@ -45,7 +45,7 @@ export default async function AdminDashboard() {
           {upcoming.map((b) => (
             <tr key={b.id}>
               <Td>{fmtRange(b.startAt, b.endAt)}</Td>
-              <Td><Link href={`/admin/bookings/${b.id}`} className="text-blue-700 hover:underline">{b.code}</Link></Td>
+              <Td><Link href={`/admin/bookings/${b.id}`} className="text-brand-700 hover:underline">{b.code}</Link></Td>
               <Td>{b.user.profile?.fullName}</Td>
               <Td>{b.leaseType === "WET" ? b.program?.name : "Dry"} · {b.simulator.code}</Td>
               <Td>{b.leaseType === "DRY" ? "-" : b.instructorBlocks.length ? `${b.instructorBlocks.length} orang` : <span className="text-red-600">Belum</span>}</Td>

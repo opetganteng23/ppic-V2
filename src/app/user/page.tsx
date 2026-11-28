@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { ACTIVE_STATUSES, STATUS_LABEL } from "@/lib/bookings";
-import { Alert, ButtonLink, Card, PageHeader, StatusBadge, Stat } from "@/components/ui";
+import { Alert, BannerLink, Card, StatusBadge, Stat, WelcomeBanner } from "@/components/ui";
 import { DOC_LABEL, EXPIRY_REMINDER_DAYS } from "@/lib/documents";
 import { dayDiff, fmtRange, fmtShortDate, todayWib, wibDateKey, fmtIdr, fmtDateTime } from "@/lib/time";
 
@@ -21,7 +21,7 @@ export default async function UserHome() {
 
   return (
     <>
-      <PageHeader title={`Halo, ${me.fullName}`} actions={<ButtonLink href="/user/booking/new">+ Booking baru</ButtonLink>} />
+      <WelcomeBanner title={`Halo, ${me.fullName.split(" ")[0]} 👋`} subtitle="Siap terbang? Pilih sesi simulator, pantau tagihan, dan lihat progres jam terbang Anda di sini." actions={<BannerLink href="/user/booking/new">+ Booking baru</BannerLink>} />
       <div className="space-y-4">
         {profile?.status !== "APPROVED" && (
           <Alert tone="amber">
@@ -50,18 +50,26 @@ export default async function UserHome() {
         <Stat label="Sesi selesai" value={completed.length} />
         <Stat label="Jam simulator" value={simHours.toFixed(1)} hint={<Link href="/user/progress" className="underline">Lihat progres</Link>} />
       </div>
-      <Card title="Jadwal mendatang" actions={<Link href="/user/bookings" className="text-sm text-blue-700 hover:underline">Semua booking</Link>}>
+      <Card title="Jadwal mendatang" actions={<Link href="/user/bookings" className="text-sm text-brand-700 hover:underline">Semua booking</Link>}>
         {upcoming.length === 0 ? (
-          <p className="text-sm text-zinc-500">Belum ada jadwal. <Link href="/user/booking/new" className="text-blue-700 underline">Buat booking</Link></p>
+          <p className="text-sm text-slate-500">Belum ada jadwal. <Link href="/user/booking/new" className="text-brand-700 underline">Buat booking</Link></p>
         ) : (
-          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {upcoming.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div>
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="flex items-center gap-4">
+                  <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-brand-50 text-center leading-none text-brand-800">
+                    <div>
+                      <div className="text-lg font-semibold">{b.startAt.toLocaleDateString("id-ID", { day: "numeric", timeZone: "Asia/Jakarta" })}</div>
+                      <div className="mt-0.5 text-[10px] font-semibold uppercase">{b.startAt.toLocaleDateString("id-ID", { month: "short", timeZone: "Asia/Jakarta" })}</div>
+                    </div>
+                  </div>
+                  <div>
                   <Link href={`/user/bookings/${b.id}`} className="font-medium hover:underline">
                     {b.code} · {b.leaseType === "WET" ? b.program?.name : "Dry lease"} · {b.simulator.name}
                   </Link>
-                  <div className="text-sm text-zinc-500">{fmtRange(b.startAt, b.endAt)}</div>
+                  <div className="text-sm text-slate-500">{fmtRange(b.startAt, b.endAt)}</div>
+                  </div>
                 </div>
                 <StatusBadge status={b.status} label={STATUS_LABEL[b.status]} />
               </li>

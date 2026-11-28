@@ -44,8 +44,8 @@ export default async function ProgressPage() {
                   </span>
                   <span className="font-medium">{c.avg ? c.avg.toFixed(1) : "-"}</span>
                 </div>
-                <div className="mt-1 h-1.5 rounded bg-zinc-100 dark:bg-zinc-800">
-                  <div className="h-1.5 rounded bg-blue-600" style={{ width: `${((c.avg ?? 0) / 5) * 100}%` }} />
+                <div className="mt-1 h-1.5 rounded bg-slate-100 dark:bg-slate-800">
+                  <div className="h-1.5 rounded bg-brand-600" style={{ width: `${((c.avg ?? 0) / 5) * 100}%` }} />
                 </div>
               </li>
             ))}
@@ -58,7 +58,7 @@ export default async function ProgressPage() {
                 <Td>{fmtShortDate(b.startAt)}</Td>
                 <Td>{b.leaseType === "WET" ? b.program?.name : `Dry ${b.simulator.deviceType}`}</Td>
                 <Td>{hours(b).toFixed(1)}</Td>
-                <Td>{b.certificate ? <a href={`/certificates/${b.certificate.qrValue}`} className="text-blue-700 underline">Lihat</a> : "-"}</Td>
+                <Td>{b.certificate ? <a href={`/certificates/${b.certificate.qrValue}`} className="text-brand-700 underline">Lihat</a> : "-"}</Td>
               </tr>
             ))}
           </Table>

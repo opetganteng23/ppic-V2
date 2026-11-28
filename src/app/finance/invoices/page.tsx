@@ -45,13 +45,13 @@ export default async function CompanyInvoicesPage({ searchParams }: PageProps<"/
         <Stat label="Lewat jatuh tempo" value={fmtIdr(overdueAgg._sum.total ?? 0)} hint={`${overdueAgg._count} invoice`} />
       </div>
       <Card title="Sesi belum ditagih per perusahaan">
-        <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">Invoice bulanan terbit otomatis tiap tanggal 1 untuk sesi bulan sebelumnya. Tombol di bawah untuk menerbitkan lebih awal atau sampai tanggal tertentu.</p>
+        <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">Invoice bulanan terbit otomatis tiap tanggal 1 untuk sesi bulan sebelumnya. Tombol di bawah untuk menerbitkan lebih awal atau sampai tanggal tertentu.</p>
         <Table head={["Perusahaan", "Sesi", "Sesi tertua", "Jumlah", "Terbitkan invoice"]} empty="Semua sesi sudah ditagih">
           {unbilled.map((u) => {
             const c = u.companyId ? nameOf.get(u.companyId) : undefined;
             return (
               <tr key={u.companyId ?? "x"}>
-                <Td>{c ? <Link href={`/admin/companies/${c.id}`} className="text-blue-700 hover:underline">{c.name}</Link> : u.companyId}<div className="text-xs text-zinc-500">{c ? `${c.billingCycle === "MONTHLY" ? "Bulanan" : "Per booking"} · termin ${c.paymentTermDays} hari` : "Mode bayar di depan (sisa lama)"}</div></Td>
+                <Td>{c ? <Link href={`/admin/companies/${c.id}`} className="text-brand-700 hover:underline">{c.name}</Link> : u.companyId}<div className="text-xs text-slate-500">{c ? `${c.billingCycle === "MONTHLY" ? "Bulanan" : "Per booking"} · termin ${c.paymentTermDays} hari` : "Mode bayar di depan (sisa lama)"}</div></Td>
                 <Td>{u._count}</Td>
                 <Td>{fmtShortDate(u._min.startAt)}</Td>
                 <Td>{fmtIdr(u._sum.priceAmount)}</Td>
@@ -69,11 +69,11 @@ export default async function CompanyInvoicesPage({ searchParams }: PageProps<"/
           })}
         </Table>
       </Card>
-      <Card title="Daftar invoice" className="mt-6" actions={<div className="flex flex-wrap gap-3 text-sm">{Object.entries(FILTERS).map(([k, l]) => <Link key={k} href={`?f=${k}`} className={k === f ? "font-semibold text-zinc-900 dark:text-zinc-100" : "text-blue-700 hover:underline"}>{l}</Link>)}</div>}>
+      <Card title="Daftar invoice" className="mt-6" actions={<div className="flex flex-wrap gap-3 text-sm">{Object.entries(FILTERS).map(([k, l]) => <Link key={k} href={`?f=${k}`} className={k === f ? "font-semibold text-slate-900 dark:text-slate-100" : "text-brand-700 hover:underline"}>{l}</Link>)}</div>}>
         <Table head={["Nomor", "Perusahaan", "Terbit", "Jatuh tempo", "Total", "Status"]} empty="Tidak ada invoice">
           {invoices.map((i) => (
             <tr key={i.id}>
-              <Td><Link href={`/finance/invoices/${i.id}`} className="text-blue-700 hover:underline">{i.number}</Link></Td>
+              <Td><Link href={`/finance/invoices/${i.id}`} className="text-brand-700 hover:underline">{i.number}</Link></Td>
               <Td>{i.company.name}</Td>
               <Td>{fmtShortDate(i.issuedAt)}</Td>
               <Td>{fmtShortDate(i.dueAt)}{isOverdue(i, now) && <div className="text-xs text-red-700">{Math.floor((now.getTime() - i.dueAt.getTime()) / 86_400_000)} hari lewat</div>}</Td>

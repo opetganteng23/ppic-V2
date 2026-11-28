@@ -32,7 +32,7 @@ export default async function FinanceInvoicePage({ params }: PageProps<"/finance
         )}
         {inv.status === "ISSUED" && (
           <Card title="Dana sudah masuk?">
-            <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">Gunakan bila perusahaan transfer tanpa mengunggah bukti.</p>
+            <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">Gunakan bila perusahaan transfer tanpa mengunggah bukti.</p>
             <ActionForm action={settleInvoiceAction} confirm="Tandai invoice ini lunas?">
               <input type="hidden" name="invoiceId" value={inv.id} />
               <input type="hidden" name="decision" value="MARK_PAID" />
@@ -50,7 +50,7 @@ export default async function FinanceInvoicePage({ params }: PageProps<"/finance
         </Card>
         {open && (
           <Card title="Batalkan invoice">
-            <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">Sesi di dalamnya kembali ke &quot;belum ditagih&quot; dan bisa diterbitkan ulang.</p>
+            <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">Sesi di dalamnya kembali ke &quot;belum ditagih&quot; dan bisa diterbitkan ulang.</p>
             <ActionForm action={voidInvoiceAction} confirm="Batalkan invoice ini?">
               <input type="hidden" name="invoiceId" value={inv.id} />
               <Input name="reason" label="Alasan" required />

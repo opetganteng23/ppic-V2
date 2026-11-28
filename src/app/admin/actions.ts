@@ -468,3 +468,21 @@ export async function saveCompanyDocTypesAction(_: ActionState, fd: FormData): P
   revalidatePath("/admin/settings");
   return success("Daftar dokumen perusahaan disimpan.");
 }
+
+export async function saveAircraftLogoAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await assertRole("ADMIN");
+  const { saveAircraftLogo } = await import("@/lib/aircraft-logos");
+  const { UploadError } = await import("@/lib/upload");
+  const cat = str(fd, "category") === "AIRBUS" ? "AIRBUS" : "BOEING";
+  const remove = str(fd, "remove") === "1";
+  const file = fd.get("file");
+  if (!remove && !(file instanceof File && file.size)) return fail("Pilih file logo");
+  try {
+    await saveAircraftLogo(me, cat, remove ? null : (file as File));
+  } catch (e) {
+    if (e instanceof UploadError) return fail(e.message);
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return success(remove ? "Logo dihapus." : "Logo disimpan.");
+}

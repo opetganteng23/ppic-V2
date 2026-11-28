@@ -22,7 +22,7 @@ export function compactIdr(n: number) {
 
 export function Legend({ items }: { items: { label: string; slot: number }[] }) {
   return (
-    <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+    <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
       {items.map((i) => (
         <span key={i.label} className="inline-flex items-center gap-1.5">
           <span className={`inline-block h-2.5 w-2.5 rounded-sm ${SERIES[i.slot % SERIES.length]}`} />
@@ -35,17 +35,17 @@ export function Legend({ items }: { items: { label: string; slot: number }[] }) 
 
 /** Batang horizontal satu seri: label kiri, batang, nilai kanan (label selalu terlihat). */
 export function HBar({ rows, slot = 0, empty = "Belum ada data" }: { rows: { label: ReactNode; value: number; display: string; hint?: string }[]; slot?: number; empty?: string }) {
-  if (!rows.length || rows.every((r) => !r.value)) return <p className="text-sm text-zinc-500">{empty}</p>;
+  if (!rows.length || rows.every((r) => !r.value)) return <p className="text-sm text-slate-500">{empty}</p>;
   const max = Math.max(...rows.map((r) => r.value));
   return (
     <ul className="space-y-2">
       {rows.map((r, i) => (
         <li key={i} className="group grid grid-cols-[minmax(90px,38%)_1fr_auto] items-center gap-3 text-sm" title={r.hint ?? `${typeof r.label === "string" ? r.label : ""}: ${r.display}`}>
-          <span className="truncate text-zinc-700 dark:text-zinc-300">{r.label}</span>
-          <span className="h-3 rounded-r bg-zinc-100 dark:bg-zinc-800">
+          <span className="truncate text-slate-700 dark:text-slate-300">{r.label}</span>
+          <span className="h-3 rounded-r bg-slate-100 dark:bg-slate-800">
             <span className={`block h-3 rounded-r transition-opacity group-hover:opacity-80 ${SERIES[slot]}`} style={{ width: `${max ? Math.max(1.5, (r.value / max) * 100) : 0}%` }} />
           </span>
-          <span className="tabular-nums text-zinc-900 dark:text-zinc-100">{r.display}</span>
+          <span className="tabular-nums text-slate-900 dark:text-slate-100">{r.display}</span>
         </li>
       ))}
     </ul>
@@ -55,7 +55,7 @@ export function HBar({ rows, slot = 0, empty = "Belum ada data" }: { rows: { lab
 /** Satu batang 100% bertumpuk untuk komposisi (mis. per jenis pelanggan), dengan legenda + persentase. */
 export function ShareBar({ parts }: { parts: { label: string; value: number }[] }) {
   const total = parts.reduce((s, p) => s + p.value, 0);
-  if (!total) return <p className="text-sm text-zinc-500">Belum ada data</p>;
+  if (!total) return <p className="text-sm text-slate-500">Belum ada data</p>;
   const shown = parts.filter((p) => p.value > 0);
   return (
     <div>
@@ -64,11 +64,11 @@ export function ShareBar({ parts }: { parts: { label: string; value: number }[] 
           <div key={p.label} className={`${SERIES[i % SERIES.length]} first:rounded-l last:rounded-r hover:opacity-80`} style={{ width: `${(p.value / total) * 100}%` }} title={`${p.label}: ${((p.value / total) * 100).toFixed(1)}%`} />
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
         {shown.map((p, i) => (
           <span key={p.label} className="inline-flex items-center gap-1.5">
             <span className={`inline-block h-2.5 w-2.5 rounded-sm ${SERIES[i % SERIES.length]}`} />
-            {p.label} <b className="font-semibold text-zinc-900 dark:text-zinc-100">{((p.value / total) * 100).toFixed(1)}%</b>
+            {p.label} <b className="font-semibold text-slate-900 dark:text-slate-100">{((p.value / total) * 100).toFixed(1)}%</b>
           </span>
         ))}
       </div>
@@ -81,7 +81,7 @@ export function ShareBar({ parts }: { parts: { label: string; value: number }[] 
  * Tooltip per kelompok menampilkan semua seri sekaligus.
  */
 export function TrendColumns({ points, series, format = compactIdr }: { points: { label: string; values: number[] }[]; series: string[]; format?: (n: number) => string }) {
-  if (!points.length) return <p className="text-sm text-zinc-500">Belum ada data</p>;
+  if (!points.length) return <p className="text-sm text-slate-500">Belum ada data</p>;
   const W = 720;
   const H = 220;
   const pad = { l: 52, r: 8, t: 8, b: 28 };
@@ -101,8 +101,8 @@ export function TrendColumns({ points, series, format = compactIdr }: { points: 
           const y = pad.t + ih - (t / nice) * ih;
           return (
             <g key={t}>
-              <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} className="stroke-zinc-200 dark:stroke-zinc-800" strokeWidth={1} />
-              <text x={pad.l - 6} y={y + 3} textAnchor="end" className="fill-zinc-500 text-[11px]">{format(t)}</text>
+              <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} className="stroke-slate-200 dark:stroke-slate-800" strokeWidth={1} />
+              <text x={pad.l - 6} y={y + 3} textAnchor="end" className="fill-slate-500 text-[11px]">{format(t)}</text>
             </g>
           );
         })}
@@ -111,18 +111,18 @@ export function TrendColumns({ points, series, format = compactIdr }: { points: 
           const total = series.length * (bw + 2) - 2;
           return (
             <g key={p.label} className="group">
-              <rect x={gx} y={pad.t} width={gw} height={ih} className="fill-transparent group-hover:fill-zinc-100 dark:group-hover:fill-zinc-800/60" />
+              <rect x={gx} y={pad.t} width={gw} height={ih} className="fill-transparent group-hover:fill-slate-100 dark:group-hover:fill-slate-800/60" />
               {p.values.map((v, s) => {
                 const h = (v / nice) * ih;
                 const x = gx + (gw - total) / 2 + s * (bw + 2);
                 return <path key={s} d={roundTop(x, pad.t + ih - h, bw, h)} className={SERIES[s]} />;
               })}
-              {i % every === 0 && <text x={gx + gw / 2} y={H - 10} textAnchor="middle" className="fill-zinc-500 text-[11px]">{p.label}</text>}
+              {i % every === 0 && <text x={gx + gw / 2} y={H - 10} textAnchor="middle" className="fill-slate-500 text-[11px]">{p.label}</text>}
               <title>{`${p.label}\n${series.map((s, k) => `${s}: ${format(p.values[k])}`).join("\n")}`}</title>
             </g>
           );
         })}
-        <line x1={pad.l} x2={W - pad.r} y1={pad.t + ih} y2={pad.t + ih} className="stroke-zinc-400 dark:stroke-zinc-600" strokeWidth={1} />
+        <line x1={pad.l} x2={W - pad.r} y1={pad.t + ih} y2={pad.t + ih} className="stroke-slate-400 dark:stroke-slate-600" strokeWidth={1} />
       </svg>
     </div>
   );
@@ -145,7 +145,7 @@ function roundTop(x: number, y: number, w: number, h: number) {
 export function Meter({ pct, label }: { pct: number; label?: string }) {
   return (
     <div className="flex items-center gap-2" title={label ?? `${pct.toFixed(1)}%`}>
-      <div className="h-2 w-full rounded bg-zinc-100 dark:bg-zinc-800">
+      <div className="h-2 w-full rounded bg-slate-100 dark:bg-slate-800">
         <div className={`h-2 rounded ${pct > 100 ? "bg-red-600" : SERIES[0]}`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
       </div>
       <span className="w-14 text-right text-xs tabular-nums">{pct.toFixed(0)}%</span>

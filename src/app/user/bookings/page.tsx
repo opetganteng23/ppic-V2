@@ -23,14 +23,14 @@ export default async function MyBookings() {
           {rows.map((b) => (
             <tr key={b.id}>
               <Td>
-                <Link href={`/user/bookings/${b.id}`} className="font-medium text-blue-700 hover:underline">
+                <Link href={`/user/bookings/${b.id}`} className="font-medium text-brand-700 hover:underline">
                   {b.code}
                 </Link>
-                {b.userId !== me.id && <div className="text-xs text-zinc-500">a.n. {b.user.profile?.fullName}</div>}
+                {b.userId !== me.id && <div className="text-xs text-slate-500">a.n. {b.user.profile?.fullName}</div>}
               </Td>
               <Td>
                 {b.leaseType === "WET" ? `Wet – ${b.program?.name}` : "Dry lease"}
-                <div className="text-xs text-zinc-500">{b.simulator.name}</div>
+                <div className="text-xs text-slate-500">{b.simulator.name}</div>
               </Td>
               <Td>{fmtRange(b.startAt, b.endAt)}</Td>
               <Td>{fmtIdr(b.priceAmount)}</Td>

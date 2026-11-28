@@ -8,7 +8,7 @@ export const metadata = { title: "Jadwal" };
 
 const TONE: Record<string, string> = {
   CONFIRMED: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
-  PAYMENT_VALIDATION: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200",
+  PAYMENT_VALIDATION: "bg-brand-100 text-brand-900 dark:bg-brand-950 dark:text-brand-200",
   WAIT_PAYMENT: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
   PENDING_REVIEW: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
 };
@@ -45,9 +45,9 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
         subtitle="Ketersediaan dihitung langsung dari reservasi aktif. Klik blok untuk membuka booking."
         actions={
           <div className="flex gap-2 text-sm">
-            <Link className="rounded border px-3 py-1" href={`?from=${addDaysKey(from, -7)}`}>‹ Minggu lalu</Link>
+            <Link className="rounded border px-3 py-1" href={`?from=${addDaysKey(from, -7)}`}>Minggu lalu</Link>
             <Link className="rounded border px-3 py-1" href="?">Hari ini</Link>
-            <Link className="rounded border px-3 py-1" href={`?from=${addDaysKey(from, 7)}`}>Minggu depan ›</Link>
+            <Link className="rounded border px-3 py-1" href={`?from=${addDaysKey(from, 7)}`}>Minggu depan</Link>
           </div>
         }
       />
@@ -62,19 +62,19 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {sims.map((s) => (
                 <tr key={s.id}>
-                  <td className="px-2 py-2 align-top font-medium">{s.name}<div className="text-zinc-500">{s.seatCount} kursi</div></td>
+                  <td className="px-2 py-2 align-top font-medium">{s.name}<div className="text-slate-500">{s.seatCount} kursi</div></td>
                   {days.map((d) => (
                     <td key={d} className="space-y-1 px-1 py-1 align-top">
                       {list
                         .filter((b) => b.simulatorId === s.id && wibDateKey(b.startAt) <= d && wibDateKey(new Date(b.endAt.getTime() - 1)) >= d)
                         .map((b) =>
                           b.r.kind === "MAINTENANCE" ? (
-                            <div key={b.key} className="rounded bg-zinc-200 px-1.5 py-1 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">🔧 {b.r.note}</div>
+                            <div key={b.key} className="rounded bg-slate-200 px-1.5 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">🔧 {b.r.note}</div>
                           ) : (
-                            <Link key={b.key} href={`/admin/bookings/${b.r.booking?.id}`} className={cn("block rounded px-1.5 py-1 hover:opacity-80", TONE[b.r.booking?.status ?? ""] ?? "bg-zinc-100")}>
+                            <Link key={b.key} href={`/admin/bookings/${b.r.booking?.id}`} className={cn("block rounded px-1.5 py-1 hover:opacity-80", TONE[b.r.booking?.status ?? ""] ?? "bg-slate-100")}>
                               {fmtTime(b.startAt)}–{fmtTime(b.endAt)} · {b.seats}/{s.seatCount}
                               <div className="truncate">{b.r.booking?.user.profile?.fullName}</div>
                               <div className="truncate opacity-70">{b.r.booking?.leaseType === "WET" ? b.r.booking.program?.name : "Dry"}{b.r.booking?.leaseType === "WET" && !b.r.booking.instructorBlocks.length ? " · ⚠ instruktur" : ""}</div>
@@ -88,7 +88,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-zinc-500">Hijau = terkonfirmasi · Biru = validasi bayar · Kuning = menunggu bayar/verifikasi (ditahan sementara) · Abu = maintenance</p>
+        <p className="mt-3 text-xs text-slate-500">Hijau = terkonfirmasi · Biru = validasi bayar · Kuning = menunggu bayar/verifikasi (ditahan sementara) · Abu = maintenance</p>
       </Card>
     </>
   );

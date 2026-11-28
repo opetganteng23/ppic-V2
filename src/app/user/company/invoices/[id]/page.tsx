@@ -21,8 +21,8 @@ export default async function CompanyInvoicePage({ params }: PageProps<"/user/co
       <CompanyInvoiceView inv={inv} showProof />
       {inv.status === "ISSUED" && (
         <Card title="Kirim bukti pembayaran" className="mt-6">
-          <p className="mb-3 whitespace-pre-line text-sm text-zinc-600 dark:text-zinc-400">{env.bankInfo}</p>
-          <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">Cantumkan nomor invoice <strong>{inv.number}</strong> pada berita transfer.</p>
+          <p className="mb-3 whitespace-pre-line text-sm text-slate-600 dark:text-slate-400">{env.bankInfo}</p>
+          <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">Cantumkan nomor invoice <strong>{inv.number}</strong> pada berita transfer.</p>
           <ActionForm action={payInvoiceAction} resetOnSuccess className="grid gap-3 sm:grid-cols-3">
             <input type="hidden" name="invoiceId" value={inv.id} />
             <Select name="method" label="Metode" options={[{ value: "TRANSFER", label: "Transfer bank" }, { value: "QRIS", label: "QRIS" }]} />

@@ -25,8 +25,8 @@ export default async function CertificatePage({ params }: PageProps<"/certificat
       <div className={`mb-4 rounded-md px-4 py-2 text-sm print:hidden ${valid ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
         {valid ? "✓ Sertifikat ini sah dan terdaftar di sistem PPI Curug." : "Sertifikat ini tidak berlaku lagi."}
       </div>
-      <article className="rounded-xl border-4 border-double border-blue-900 bg-white p-10 text-center text-zinc-900">
-        <p className="text-sm tracking-widest text-blue-900">POLITEKNIK PENERBANGAN INDONESIA CURUG</p>
+      <article className="rounded-xl border-4 border-double border-brand-900 bg-white p-10 text-center text-slate-900">
+        <p className="text-sm tracking-widest text-brand-900">POLITEKNIK PENERBANGAN INDONESIA CURUG</p>
         <h1 className="mt-4 text-3xl font-semibold">Sertifikat Pelatihan Simulator</h1>
         <p className="mt-6 text-sm">Diberikan kepada</p>
         <p className="mt-1 text-2xl font-semibold">{d.participant ?? "-"}</p>

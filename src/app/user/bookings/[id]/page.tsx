@@ -72,28 +72,28 @@ export default async function BookingDetail({ params }: PageProps<"/user/booking
 
           <Card title="Pembayaran">
             {b.billedToCompany && b.payments.length === 0 ? (
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
                 Ditagihkan ke {b.company?.name ?? "perusahaan"} lewat invoice perusahaan, tidak perlu bayar di depan.
                 {b.companyInvoice ? ` Masuk invoice ${b.companyInvoice.number} (${INVOICE_STATUS_LABEL[b.companyInvoice.status]}).` : " Belum diinvoice."}
               </p>
             ) : b.payments.length === 0 ? (
-              <p className="text-sm text-zinc-500">Tagihan akan muncul setelah booking disetujui.</p>
+              <p className="text-sm text-slate-500">Tagihan akan muncul setelah booking disetujui.</p>
             ) : (
               <div className="space-y-5">
                 {b.payments.map((p) => (
-                  <div key={p.id} className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+                  <div key={p.id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="font-medium">
                           {PAY_KIND[p.kind]} · {fmtIdr(p.amount)}
                         </div>
-                        <div className="text-xs text-zinc-500">
+                        <div className="text-xs text-slate-500">
                           {p.invoiceNumber} · jatuh tempo {fmtDateTime(p.expiresAt)}
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <StatusBadge status={p.status} />
-                        <a href={`/api/invoices/${p.id}`} className="text-sm text-blue-700 hover:underline" target="_blank">
+                        <a href={`/api/invoices/${p.id}`} className="text-sm text-brand-700 hover:underline" target="_blank">
                           {p.status === "PAID" ? "Kuitansi PDF" : "Invoice PDF"}
                         </a>
                       </div>
@@ -109,13 +109,13 @@ export default async function BookingDetail({ params }: PageProps<"/user/booking
                         {env.dokuEnabled && (
                           <ActionForm action={payWithDokuAction}>
                             <input type="hidden" name="paymentId" value={p.id} />
-                            <p className="text-sm text-zinc-600">Bayar online (VA, QRIS, kartu) via DOKU. Booking terkonfirmasi otomatis.</p>
+                            <p className="text-sm text-slate-600">Bayar online (VA, QRIS, kartu) via DOKU. Booking terkonfirmasi otomatis.</p>
                             <SubmitButton>Bayar online</SubmitButton>
                           </ActionForm>
                         )}
                         <ActionForm action={uploadProofAction}>
                           <input type="hidden" name="paymentId" value={p.id} />
-                          <p className="whitespace-pre-line text-sm text-zinc-600">Transfer manual: {env.bankInfo}</p>
+                          <p className="whitespace-pre-line text-sm text-slate-600">Transfer manual: {env.bankInfo}</p>
                           <Select name="method" label="Metode" options={[{ value: "TRANSFER", label: "Transfer bank" }, { value: "QRIS", label: "QRIS" }]} />
                           <Input type="file" name="file" label="Bukti pembayaran" accept=".pdf,.png,.jpg,.jpeg" required hint="PDF/PNG/JPG, maks 5 MB" />
                           <SubmitButton variant="secondary">Kirim bukti</SubmitButton>
@@ -133,12 +133,12 @@ export default async function BookingDetail({ params }: PageProps<"/user/booking
               {b.logbookEntries.map((l) => (
                 <div key={l.id} className="mb-3 text-sm">
                   <div className="font-medium">{l.result ?? "Catatan instruktur"}</div>
-                  <p className="whitespace-pre-line text-zinc-600">{l.notes}</p>
-                  {l.grades.length > 0 && <p className="mt-1 text-xs text-zinc-500">Nilai: {l.grades.map((g) => `${g.competency} ${g.score}`).join(" · ")}</p>}
+                  <p className="whitespace-pre-line text-slate-600">{l.notes}</p>
+                  {l.grades.length > 0 && <p className="mt-1 text-xs text-slate-500">Nilai: {l.grades.map((g) => `${g.competency} ${g.score}`).join(" · ")}</p>}
                 </div>
               ))}
               {b.certificate && (
-                <Link href={`/certificates/${b.certificate.qrValue}`} className="text-sm text-blue-700 underline">
+                <Link href={`/certificates/${b.certificate.qrValue}`} className="text-sm text-brand-700 underline">
                   Lihat sertifikat
                 </Link>
               )}
@@ -149,7 +149,7 @@ export default async function BookingDetail({ params }: PageProps<"/user/booking
               <ul className="space-y-1 text-sm">
                 {b.legalDocuments.map((l) => (
                   <li key={l.id}>
-                    <a href={`/api/files/legal/${l.id}`} target="_blank" className="text-blue-700 underline">
+                    <a href={`/api/files/legal/${l.id}`} target="_blank" className="text-brand-700 underline">
                       {l.type === "PKS" ? "Perjanjian Kerja Sama (PKS)" : "Berita Acara"}
                     </a>
                   </li>
@@ -175,10 +175,10 @@ export default async function BookingDetail({ params }: PageProps<"/user/booking
                     </div>
                   )}
                   <SubmitButton variant="secondary">Pindah jadwal</SubmitButton>
-                  <p className="text-xs text-zinc-500">Jadwal lama langsung dilepas setelah jadwal baru berhasil dipegang.</p>
+                  <p className="text-xs text-slate-500">Jadwal lama langsung dilepas setelah jadwal baru berhasil dipegang.</p>
                 </ActionForm>
               ) : (
-                <p className="text-sm text-zinc-500">Reschedule mandiri hanya sampai H-{RULES.selfServiceCutoffDays}. Hubungi admin untuk perubahan.</p>
+                <p className="text-sm text-slate-500">Reschedule mandiri hanya sampai H-{RULES.selfServiceCutoffDays}. Hubungi admin untuk perubahan.</p>
               )}
             </Card>
           )}
@@ -188,13 +188,13 @@ export default async function BookingDetail({ params }: PageProps<"/user/booking
                 <ActionForm action={cancelMyBookingAction} confirm="Yakin membatalkan booking ini?">
                   <input type="hidden" name="bookingId" value={b.id} />
                   <Textarea name="reason" label="Alasan" required />
-                  {paidSomething && <p className="text-sm text-zinc-600">Perkiraan refund sesuai kebijakan: {await refundPercent(b.startAt, false)}%.</p>}
+                  {paidSomething && <p className="text-sm text-slate-600">Perkiraan refund sesuai kebijakan: {await refundPercent(b.startAt, false)}%.</p>}
                   <SubmitButton variant="danger">Batalkan</SubmitButton>
                 </ActionForm>
               ) : (
-                <p className="text-sm text-zinc-500">Pembatalan mandiri hanya sampai H-{RULES.selfServiceCutoffDays}. Hubungi admin.</p>
+                <p className="text-sm text-slate-500">Pembatalan mandiri hanya sampai H-{RULES.selfServiceCutoffDays}. Hubungi admin.</p>
               )}
-              <p className="mt-3 text-xs text-zinc-500">Kebijakan refund: {refundPolicyText(await getBusinessSettings())}</p>
+              <p className="mt-3 text-xs text-slate-500">Kebijakan refund: {refundPolicyText(await getBusinessSettings())}</p>
             </Card>
           )}
         </aside>

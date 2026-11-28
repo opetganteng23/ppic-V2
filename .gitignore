@@ -47,3 +47,4 @@ next-env.d.ts
 # local storage & archives
 /.storage
 *.tar.gz
+env-siap.txt

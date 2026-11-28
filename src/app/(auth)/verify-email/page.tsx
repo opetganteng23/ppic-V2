@@ -12,8 +12,8 @@ export default async function VerifyEmailPage() {
   if (me.emailVerified) redirect(ROLE_HOME[me.role]);
   return (
     <>
-      <h1 className="mb-1 text-xl font-semibold">Verifikasi email</h1>
-      <p className="mb-5 text-sm text-zinc-500">
+      <h1 className="mb-1 text-2xl font-semibold tracking-tight text-navy-900">Verifikasi email</h1>
+      <p className="mb-5 text-sm text-slate-500">
         Kami mengirim kode 6 angka ke <b>{me.email}</b>. Kode berlaku 10 menit.
       </p>
       <ActionForm action={verifyEmailAction}>
@@ -25,7 +25,7 @@ export default async function VerifyEmailPage() {
           <SubmitButton variant="secondary">Kirim ulang kode</SubmitButton>
         </ActionForm>
         <form action={logoutAction}>
-          <button className="text-zinc-500 hover:underline">Keluar</button>
+          <button className="text-slate-500 hover:underline">Keluar</button>
         </form>
       </div>
     </>

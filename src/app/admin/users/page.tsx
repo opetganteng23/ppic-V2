@@ -26,17 +26,17 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card>
           <form className="mb-4 flex flex-wrap gap-2 text-sm">
-            <input name="q" defaultValue={q} placeholder="Cari nama/username/email" className="rounded-lg border border-zinc-300 px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-950" />
-            <select name="role" defaultValue={role ?? ""} className="rounded-lg border border-zinc-300 px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-950">
+            <input name="q" defaultValue={q} placeholder="Cari nama/username/email" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950" />
+            <select name="role" defaultValue={role ?? ""} className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950">
               <option value="">Semua peran</option>
               {ROLES.map((r) => <option key={r}>{r}</option>)}
             </select>
-            <button className="rounded-lg bg-zinc-800 px-3 py-1.5 text-white">Filter</button>
+            <button className="rounded-lg bg-slate-800 px-3 py-1.5 text-white">Filter</button>
           </form>
           <Table head={["Nama", "Email", "Peran", "Profil", "Login terakhir"]}>
             {users.map((u) => (
               <tr key={u.id} className={u.isActive ? "" : "opacity-50"}>
-                <Td><Link href={`/admin/users/${u.id}`} className="font-medium text-blue-700 hover:underline">{u.profile?.fullName ?? u.username}</Link><div className="text-xs text-zinc-500">@{u.username}{u.company ? ` · ${u.company.name}` : ""}</div></Td>
+                <Td><Link href={`/admin/users/${u.id}`} className="font-medium text-brand-700 hover:underline">{u.profile?.fullName ?? u.username}</Link><div className="text-xs text-slate-500">@{u.username}{u.company ? ` · ${u.company.name}` : ""}</div></Td>
                 <Td>{u.email}{!u.emailVerifiedAt && <div className="text-xs text-amber-600">belum verifikasi</div>}</Td>
                 <Td>{u.role}</Td>
                 <Td>{u.profile && <StatusBadge status={u.profile.status} />}</Td>

@@ -27,7 +27,7 @@ export default async function CompanyPage() {
       <>
         <PageHeader title="Perusahaan" />
         <Card>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Akun Anda belum terhubung ke perusahaan. Jika perusahaan Anda sudah terdaftar, minta PIC perusahaan atau admin PPI Curug menghubungkan akun Anda. Untuk mendaftarkan perusahaan baru, buat akun baru dengan jenis pendaftaran &quot;Perusahaan / maskapai&quot;.
           </p>
         </Card>
@@ -85,7 +85,7 @@ export default async function CompanyPage() {
                 <Input name="picPhone" label="HP PIC" defaultValue={c.picPhone ?? ""} />
               </div>
               <Textarea name="address" label="Alamat (untuk invoice)" defaultValue={c.address ?? ""} rows={2} />
-              {legalLocked && <p className="text-xs text-zinc-500">Nama, jenis, dan NPWP sudah terverifikasi. Hubungi admin untuk mengubahnya.</p>}
+              {legalLocked && <p className="text-xs text-slate-500">Nama, jenis, dan NPWP sudah terverifikasi. Hubungi admin untuk mengubahnya.</p>}
               <SubmitButton variant="secondary">Simpan</SubmitButton>
             </ActionForm>
           ) : (
@@ -99,10 +99,10 @@ export default async function CompanyPage() {
           <Table head={["Dokumen", "Status", "Berlaku s/d", "File"]}>
             {checklist.map((d) => (
               <tr key={d.key}>
-                <Td>{d.label}{!d.required && <span className="text-xs text-zinc-500"> (opsional)</span>}</Td>
+                <Td>{d.label}{!d.required && <span className="text-xs text-slate-500"> (opsional)</span>}</Td>
                 <Td><Badge tone={DOC_STATE[d.state][0]}>{DOC_STATE[d.state][1]}</Badge>{d.doc?.reviewNote && <div className="mt-1 text-xs text-red-700">{d.doc.reviewNote}</div>}</Td>
                 <Td>{fmtShortDate(d.doc?.expiresAt)}</Td>
-                <Td>{d.doc ? <a href={`/api/files/company-document/${d.doc.id}`} target="_blank" className="text-blue-700 hover:underline">Lihat</a> : "-"}</Td>
+                <Td>{d.doc ? <a href={`/api/files/company-document/${d.doc.id}`} target="_blank" className="text-brand-700 hover:underline">Lihat</a> : "-"}</Td>
               </tr>
             ))}
           </Table>
@@ -130,7 +130,7 @@ export default async function CompanyPage() {
           <Table head={["Nomor", "Periode", "Jatuh tempo", "Total", "Status"]}>
             {c.invoices.map((i) => (
               <tr key={i.id}>
-                <Td><Link href={`/user/company/invoices/${i.id}`} className="text-blue-700 hover:underline">{i.number}</Link></Td>
+                <Td><Link href={`/user/company/invoices/${i.id}`} className="text-brand-700 hover:underline">{i.number}</Link></Td>
                 <Td>{fmtShortDate(i.periodStart)} – {fmtShortDate(i.periodEnd)}</Td>
                 <Td>{fmtShortDate(i.dueAt)}</Td>
                 <Td>{fmtIdr(i.total)}</Td>
@@ -146,10 +146,10 @@ export default async function CompanyPage() {
           <Card title="Anggota / peserta">
             <ul className="text-sm">
               {c.members.map((m) => (
-                <li key={m.id} className="py-1">{m.profile?.fullName ?? m.username} <span className="text-xs text-zinc-500">{m.companyRole === "MANAGER" ? "(PIC)" : ""}</span></li>
+                <li key={m.id} className="py-1">{m.profile?.fullName ?? m.username} <span className="text-xs text-slate-500">{m.companyRole === "MANAGER" ? "(PIC)" : ""}</span></li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-zinc-500">Peserta mendaftar akun perorangan, lalu admin menghubungkannya ke perusahaan. Dokumen peserta (surat penugasan, ID karyawan, lisensi, medical, dll) diunggah di akun masing-masing.</p>
+            <p className="mt-3 text-xs text-slate-500">Peserta mendaftar akun perorangan, lalu admin menghubungkannya ke perusahaan. Dokumen peserta (surat penugasan, ID karyawan, lisensi, medical, dll) diunggah di akun masing-masing.</p>
           </Card>
           <Card title="Booking perusahaan">
             <Table head={["Kode", "Peserta", "Layanan", "Jadwal", "Status", "Tagihan"]}>
