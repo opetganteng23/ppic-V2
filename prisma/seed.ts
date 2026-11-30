@@ -15,12 +15,19 @@ const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL belum diset");
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 
-// TODO(OPET): sesuaikan nama/kode simulator & tarif dengan data PPI Curug yang sebenarnya.
+// PPI Curug punya 2 unit simulator fisik: 1 Boeing, 1 Airbus (keputusan OPET 2026-11-30).
+// FFS dan FTD adalah MODE booking pada unit yang sama, jadi berbagi kursi & jadwal.
+const units = [
+  { code: "B737-1", name: "Simulator Boeing 737", category: "BOEING" },
+  { code: "A320-1", name: "Simulator Airbus A320", category: "AIRBUS" },
+] as const;
+
+// TODO(OPET): sesuaikan tarif dry lease per mode dengan tarif PPI Curug yang sebenarnya (bisa diubah di admin).
 const simulators = [
-  { code: "B737-FFS", name: "Boeing 737 FFS", category: "BOEING", deviceType: "FFS", dryRatePerHour: 1_500_000 },
-  { code: "B737-FTD", name: "Boeing 737 FTD", category: "BOEING", deviceType: "FTD", dryRatePerHour: 500_000 },
-  { code: "A320-FFS", name: "Airbus A320 FFS", category: "AIRBUS", deviceType: "FFS", dryRatePerHour: 1_500_000 },
-  { code: "A320-FTD", name: "Airbus A320 FTD", category: "AIRBUS", deviceType: "FTD", dryRatePerHour: 500_000 },
+  { code: "B737-FFS", unit: "B737-1", name: "Boeing 737 FFS", category: "BOEING", deviceType: "FFS", dryRatePerHour: 1_500_000 },
+  { code: "B737-FTD", unit: "B737-1", name: "Boeing 737 FTD", category: "BOEING", deviceType: "FTD", dryRatePerHour: 500_000 },
+  { code: "A320-FFS", unit: "A320-1", name: "Airbus A320 FFS", category: "AIRBUS", deviceType: "FFS", dryRatePerHour: 1_500_000 },
+  { code: "A320-FTD", unit: "A320-1", name: "Airbus A320 FTD", category: "AIRBUS", deviceType: "FTD", dryRatePerHour: 500_000 },
 ] as const;
 
 // Katalog wet lease (sesuai situs PPI Curug): Boeing = PPC, Initial Type Rating, Differences;
@@ -34,8 +41,13 @@ const programs = [
 ] as const;
 
 async function main() {
-  for (const s of simulators) {
-      await prisma.simulator.upsert({ where: { code: s.code }, update: {}, create: { ...s, seatCount: 2 } });
+  const unitIds: Record<string, string> = {};
+  for (const u of units) {
+    // Unit hasil migrasi sudah ada dengan kode yang sama; jangan timpa perubahan admin.
+    unitIds[u.code] = (await prisma.simulatorUnit.upsert({ where: { code: u.code }, update: {}, create: { ...u, seatCount: 2 } })).id;
+  }
+  for (const { unit, ...s } of simulators) {
+    await prisma.simulator.upsert({ where: { code: s.code }, update: {}, create: { ...s, unitId: unitIds[unit] } });
     // Isi tarif dry lease untuk simulator lama yang belum punya tarif.
     await prisma.simulator.updateMany({ where: { code: s.code, dryRatePerHour: 0 }, data: { dryRatePerHour: s.dryRatePerHour } });
   }
@@ -63,7 +75,7 @@ async function main() {
   } else {
     console.log("SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD tidak diset — akun admin dilewati.");
   }
-  console.log(`Seed selesai: ${simulators.length} simulator, ${programs.length} program wet lease.`);
+  console.log(`Seed selesai: ${units.length} unit simulator (${simulators.length} mode FFS/FTD), ${programs.length} program wet lease.`);
 }
 
 main()

@@ -10,6 +10,7 @@ import { Icon } from "@/components/icons";
 import { Hero3D } from "@/components/hero-3d";
 import { BookingSteps } from "@/components/booking-steps";
 import { PublicCalendar } from "./jadwal/calendar";
+import { publicUnits } from "@/lib/availability";
 
 export const dynamic = "force-dynamic";
 export const metadata = { alternates: { canonical: "/" } };
@@ -46,10 +47,10 @@ export default async function Home() {
   const [logos, programs, simulators] = await Promise.all([
     getAircraftLogos(),
     prisma.trainingProgram.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { sortOrder: "asc" }] }),
-    prisma.simulator.findMany({ where: { isActive: true }, orderBy: [{ category: "desc" }, { deviceType: "asc" }, { code: "asc" }] }),
+    prisma.simulator.findMany({ where: { isActive: true, unit: { isActive: true } }, orderBy: [{ category: "desc" }, { deviceType: "asc" }, { code: "asc" }], include: { unit: true } }),
   ]);
   const categories = Array.from(new Set([...simulators.map((s) => s.category), ...programs.map((p) => p.category)])).sort((a, b) => (a === "BOEING" ? -1 : b === "BOEING" ? 1 : a.localeCompare(b)));
-  const calSims = simulators.map((s) => ({ id: s.id, name: s.name, category: s.category, deviceType: s.deviceType }));
+  const calUnits = await publicUnits();
   const session = (k: keyof typeof WET_SESSIONS) => `${WET_SESSIONS[k].start}–${WET_SESSIONS[k].end}`;
 
   return (
@@ -137,7 +138,7 @@ export default async function Home() {
               <Reveal key={cat} delay={ci * 120} className="group relative rounded-3xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:z-20 hover:-translate-y-1 hover:shadow-xl hover:shadow-brand-900/10">
                 <div className="flex items-center justify-between rounded-t-3xl border-b border-slate-100 bg-gradient-to-r from-brand-50/60 to-white px-6 py-5">
                   <AircraftLogo category={cat} logos={logos} className="h-9" />
-                  <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">{simulators.filter((s) => s.category === cat).length} simulator</span>
+                  <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">{new Set(simulators.filter((s) => s.category === cat).map((s) => s.unitId)).size} unit · {simulators.filter((s) => s.category === cat).map((s) => s.deviceType).join(" / ")}</span>
                 </div>
                 <div className="grid gap-6 p-6 sm:grid-cols-2">
                   <div>
@@ -163,7 +164,8 @@ export default async function Home() {
                             rows={[
                               ["Perangkat", DEVICE_LABEL[s.deviceType] ?? s.deviceType],
                               ["Jenis sewa", "Dry lease (tanpa instruktur)"],
-                              ["Kapasitas", `${s.seatCount} kursi per sesi`],
+                              ["Unit", `${s.unit.name} (FFS & FTD satu unit, satu mode per sesi)`],
+                              ["Kapasitas", `${s.unit.seatCount} kursi per sesi`],
                               ["Satuan harga", "Per jam"],
                               ["Program wet lease", `${programs.filter((p) => p.category === cat && p.deviceType === s.deviceType).length} program`],
                             ]}
@@ -220,10 +222,10 @@ export default async function Home() {
             <Reveal className="mb-8">
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold-500">Jadwal</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">Slot kosong 2 minggu ke depan</h2>
-              <p className="mt-2 max-w-2xl text-slate-600">Sesi pagi {session("MORNING")} dan siang {session("AFTERNOON")} WIB. Angka menunjukkan kursi yang sudah terisi: 0/2 tersedia, 1/2 masih bisa bergabung, 2/2 penuh.</p>
+              <p className="mt-2 max-w-2xl text-slate-600">Sesi pagi {session("MORNING")} dan siang {session("AFTERNOON")} WIB. Angka menunjukkan kursi unit yang sudah terisi: 0/2 tersedia, 1/2 masih bisa bergabung, 2/2 penuh. FFS dan FTD memakai unit yang sama, jadi satu sesi hanya bisa satu mode.</p>
             </Reveal>
             <Reveal delay={100}>
-              <PublicCalendar simulators={calSims} />
+              <PublicCalendar units={calUnits} />
             </Reveal>
           </div>
         </section>

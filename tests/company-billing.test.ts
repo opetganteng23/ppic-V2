@@ -41,8 +41,8 @@ const dry = (userId: string, from: string, to: string) => ({ userId, simulatorId
 
 d("tagihan perusahaan", () => {
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(`TRUNCATE "CompanyInvoice","CompanyDocument","Reservation","Payment","Booking","Document","Profile","Simulator","Notification","AuditLog","AppSetting","User","Company" RESTART IDENTITY CASCADE`);
-    sim = (await prisma.simulator.create({ data: { code: "B737-FFS", name: "B737 FFS", category: "BOEING", deviceType: "FFS", seatCount: 2, dryRatePerHour: 1_000_000 } })).id;
+    await prisma.$executeRawUnsafe(`TRUNCATE "CompanyInvoice","CompanyDocument","Reservation","Payment","Booking","Document","Profile","Simulator","SimulatorUnit","Notification","AuditLog","AppSetting","User","Company" RESTART IDENTITY CASCADE`);
+    sim = (await prisma.simulator.create({ data: { code: "B737-FFS", name: "B737 FFS", category: "BOEING", deviceType: "FFS", unit: { connectOrCreate: { where: { code: "BOEING-1" }, create: { code: "BOEING-1", name: "Unit BOEING", category: "BOEING" } } }, dryRatePerHour: 1_000_000 } })).id;
     companyId = (await prisma.company.create({ data: { name: "Nusantara Air", kind: "AIRLINE", status: "APPROVED", billingMode: "INVOICE", billingCycle: "MONTHLY", paymentTermDays: 30 } })).id;
     pilotId = await mkPilot("pilot", companyId, ["ID", "NOMINATION_LETTER", "EMPLOYEE_ID"]);
     const a = await prisma.user.create({ data: { username: "adm", email: "adm@test.local", passwordHash: "x", role: "ADMIN" } });

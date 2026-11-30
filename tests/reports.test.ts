@@ -9,8 +9,8 @@ const DAY = addDaysKey(todayWib(), -5);
 
 d("laporan finance", () => {
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(`TRUNCATE "Refund","Payment","Reservation","InstructorBlock","Booking","Simulator","Company","Profile","User" RESTART IDENTITY CASCADE`);
-    const sim = await prisma.simulator.create({ data: { code: "B737-FFS", name: "B737 FFS", category: "BOEING", deviceType: "FFS", seatCount: 2 } });
+    await prisma.$executeRawUnsafe(`TRUNCATE "Refund","Payment","Reservation","InstructorBlock","Booking","Simulator","SimulatorUnit","Company","Profile","User" RESTART IDENTITY CASCADE`);
+    const sim = await prisma.simulator.create({ data: { code: "B737-FFS", name: "B737 FFS", category: "BOEING", deviceType: "FFS", unit: { connectOrCreate: { where: { code: "BOEING-1" }, create: { code: "BOEING-1", name: "Unit BOEING", category: "BOEING" } } } } });
     const air = await prisma.company.create({ data: { name: "Maskapai Uji", kind: "AIRLINE" } });
     const pilotA = await prisma.user.create({ data: { username: "a", email: "a@t.local", passwordHash: "x", companyId: air.id } });
     const pilotB = await prisma.user.create({ data: { username: "b", email: "b@t.local", passwordHash: "x" } });

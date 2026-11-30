@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { Card, PageHeader, Stat, Table, Td } from "@/components/ui";
-import { fmtShortDate, hoursBetween } from "@/lib/time";
+import { actualHours, fmtShortDate } from "@/lib/time";
 import { wib } from "@/lib/instructor-availability";
 
 export const metadata = { title: "Rekap jam mengajar" };
@@ -21,11 +21,11 @@ export default async function HoursPage(props: PageProps<"/instructor/hours">) {
     orderBy: { startAt: "asc" },
   });
   const done = blocks.filter((b) => b.booking?.status === "COMPLETED");
-  const hours = (list: typeof blocks) => Math.round(list.reduce((s, b) => s + hoursBetween(b.startAt, b.endAt), 0) * 10) / 10;
+  const hours = (list: typeof blocks) => Math.round(list.reduce((s, b) => s + actualHours(b.booking ?? b), 0) * 10) / 10;
   const byDevice = new Map<string, number>();
   for (const b of done) {
     const k = `${b.booking!.simulator.category} ${b.booking!.simulator.deviceType}`;
-    byDevice.set(k, (byDevice.get(k) ?? 0) + hoursBetween(b.startAt, b.endAt));
+    byDevice.set(k, (byDevice.get(k) ?? 0) + actualHours(b.booking ?? b));
   }
   const options = Array.from({ length: 12 }, (_, i) => {
     const d = new Date(Date.UTC(w.getUTCFullYear(), w.getUTCMonth() - i, 1));
@@ -60,7 +60,7 @@ export default async function HoursPage(props: PageProps<"/instructor/hours">) {
               <Td>{b.booking?.code}</Td>
               <Td>{b.booking?.program?.name ?? "Dry"} · {b.booking?.simulator.name}</Td>
               <Td>{b.booking?.pilotName ?? b.booking?.user.profile?.fullName}</Td>
-              <Td>{hoursBetween(b.startAt, b.endAt)}</Td>
+              <Td>{Math.round(actualHours(b.booking ?? b) * 100) / 100}</Td>
               <Td>{b.booking?.status === "COMPLETED" ? "Selesai" : "Terjadwal"}</Td>
             </tr>
           ))}

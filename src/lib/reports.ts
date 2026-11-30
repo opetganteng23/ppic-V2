@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "./prisma";
-import { addDaysKey, dayDiff, sessionOf, todayWib, wibDateKey, wibToDate } from "./time";
+import { actualHours, addDaysKey, dayDiff, sessionOf, todayWib, wibDateKey, wibToDate } from "./time";
 import { SEGMENT_LABEL, type Segment } from "./reports-shared";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -22,7 +22,8 @@ const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const SESSION_LABEL: Record<string, string> = { MORNING: "Sesi pagi", AFTERNOON: "Sesi siang", FULL_DAY: "Satu hari", OTHER: "Jam lain (dry)" };
 
-const hoursOf = (b: { startAt: Date; endAt: Date }) => (b.endAt.getTime() - b.startAt.getTime()) / 3_600_000;
+/** Jam terpakai = JAM AKTUAL di perangkat (diisi instruktur/142); kosong = sama dengan jadwal. */
+const hoursOf = (b: { startAt: Date; endAt: Date; actualStartAt?: Date | null; actualEndAt?: Date | null }) => actualHours(b);
 const wib = (d: Date) => new Date(d.getTime() + 7 * 3600_000);
 
 export function taxSplit(gross: number, taxPercent: number, taxIncluded: boolean) {
@@ -97,22 +98,29 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
   const include = { simulator: true, program: true, company: true, user: { include: { company: true, profile: true } } } as const;
   const [bookings, prevBookings, cashPayments, prevCash, openPayments, expiredPayments, refunds, sims, maint, blocks, declines, quotas, companies] = await Promise.all([
     prisma.booking.findMany({ where: { AND: [bw, { startAt: { gte: start, lt: end } }] }, include, orderBy: { startAt: "asc" } }),
-    prisma.booking.findMany({ where: { AND: [bw, { startAt: { gte: prevStart, lt: start } }, { status: { in: [...ACTIVE] } }] }, select: { startAt: true, endAt: true, priceAmount: true } }),
+    prisma.booking.findMany({ where: { AND: [bw, { startAt: { gte: prevStart, lt: start } }, { status: { in: [...ACTIVE] } }] }, select: { startAt: true, endAt: true, actualStartAt: true, actualEndAt: true, priceAmount: true } }),
     prisma.payment.findMany({ where: { status: { in: ["PAID", "REFUNDED"] }, paidAt: { gte: start, lt: end }, booking: bw }, include: { booking: { include } } }),
     prisma.payment.aggregate({ where: { status: { in: ["PAID", "REFUNDED"] }, paidAt: { gte: prevStart, lt: start }, booking: bw }, _sum: { amount: true } }),
     prisma.payment.findMany({ where: { OR: [{ status: "UNPAID", expiresAt: { gt: now } }, { status: "PENDING_VALIDATION" }], booking: bw }, include: { booking: { include } }, orderBy: { createdAt: "asc" } }),
     prisma.payment.findMany({ where: { status: "EXPIRED", expiresAt: { gte: start, lt: end }, booking: bw }, select: { amount: true } }),
     prisma.refund.findMany({ where: { createdAt: { gte: start, lt: end }, payment: { booking: bw } }, include: { payment: { include: { booking: { include } } } }, orderBy: { createdAt: "asc" } }),
     prisma.simulator.findMany({ where: { isActive: true, ...simWhere }, orderBy: [{ category: "asc" }, { deviceType: "asc" }, { name: "asc" }] }),
-    prisma.reservation.findMany({ where: { kind: "MAINTENANCE", releasedAt: null, startAt: { lt: end }, endAt: { gt: start }, simulator: simWhere }, select: { simulatorId: true, startAt: true, endAt: true, note: true } }),
+    prisma.reservation.findMany({ where: { kind: "MAINTENANCE", releasedAt: null, startAt: { lt: end }, endAt: { gt: start }, simulator: simWhere }, select: { unitId: true, startAt: true, endAt: true, note: true } }),
     prisma.instructorBlock.findMany({
       where: { kind: "ASSIGNMENT", releasedAt: null, startAt: { gte: start, lt: end }, booking: { AND: [bw, { status: { in: [...ACTIVE] } }] } },
-      include: { instructor: { include: { profile: true } }, booking: { select: { status: true } } },
+      include: { instructor: { include: { profile: true } }, booking: { select: { status: true, startAt: true, endAt: true, actualStartAt: true, actualEndAt: true } } },
     }),
     prisma.auditLog.findMany({ where: { action: "INSTRUCTOR_ASSIGNMENT_DECLINED", createdAt: { gte: start, lt: end } }, select: { actorId: true } }),
     prisma.companyQuota.findMany({ where: { periodStart: { lt: end }, periodEnd: { gte: start }, ...(f.companyId ? { companyId: f.companyId } : {}) }, include: { company: true }, orderBy: { periodStart: "asc" } }),
     prisma.company.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, kind: true } }),
   ]);
+
+  // Pemakaian tamu/maskapai (dicatat petugas 142): tanpa nilai rupiah, masuk jam simulator kategori "Tamu".
+  // Tidak punya segmen pelanggan/perusahaan, jadi hanya dihitung bila filter segmen/perusahaan kosong.
+  const guestUses = f.segment || f.companyId
+    ? []
+    : await prisma.guestUse.findMany({ where: { cancelledAt: null, startAt: { gte: start, lt: end }, simulator: simWhere }, select: { simulatorId: true, startAt: true, endAt: true, actualStartAt: true, actualEndAt: true } });
+  const guestHours = guestUses.reduce((h, g) => h + hoursOf(g), 0);
 
   // Invoice perusahaan (ditagih belakangan). Filter pesawat dihitung dari sesi di dalam invoice.
   const invWhere: Prisma.CompanyInvoiceWhereInput =
@@ -169,7 +177,10 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
     sessions: active.length,
     participants: active.reduce((s, b) => s + b.personCount, 0),
     simHours,
-    utilization: capacity ? (simHours / capacity) * 100 : 0,
+    /** Jam aktual pemakaian tamu (kategori "Tamu", tanpa nilai rupiah). */
+    guestHours,
+    guestUses: guestUses.length,
+    utilization: capacity ? ((simHours + guestHours) / capacity) * 100 : 0,
     refundPaid,
     refundPending,
     cancellations: cancelled.length,
@@ -293,21 +304,25 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
   const maintSeen = new Set<string>();
   const downtime = new Map<string, number>();
   for (const m of maint) {
-    const k = `${m.simulatorId}|${m.startAt.getTime()}|${m.endAt.getTime()}`; // satu baris per kursi → dedup
+    const k = `${m.unitId}|${m.startAt.getTime()}|${m.endAt.getTime()}`; // satu baris per kursi → dedup
     if (maintSeen.has(k)) continue;
     maintSeen.add(k);
     const s0 = Math.max(m.startAt.getTime(), start.getTime());
     const e0 = Math.min(m.endAt.getTime(), end.getTime());
     // hanya jam operasional yang dihitung (maks 8 jam per hari)
     const h = Math.min((e0 - s0) / 3_600_000, Math.ceil((e0 - s0) / 86_400_000) * OPS_HOURS_PER_DAY);
-    downtime.set(m.simulatorId, (downtime.get(m.simulatorId) ?? 0) + h);
+    // maintenance mengunci unit fisik → berlaku untuk semua mode (FFS & FTD) unit itu
+    downtime.set(m.unitId, (downtime.get(m.unitId) ?? 0) + h);
   }
   const simulators = sims.map((s) => {
     const list = active.filter((b) => b.simulatorId === s.id);
-    const used = list.reduce((h, b) => h + hoursOf(b), 0);
+    const guest = guestUses.filter((g) => g.simulatorId === s.id).reduce((h, g) => h + hoursOf(g), 0);
+    const used = list.reduce((h, b) => h + hoursOf(b), 0) + guest;
+    // Kapasitas = jam operasional unit fisik; FFS & FTD berbagi unit, jadi persentase per mode
+    // adalah porsi mode itu dari kapasitas unit (jumlah FFS + FTD = utilisasi unit).
     const cap = days * OPS_HOURS_PER_DAY;
-    const down = Math.min(downtime.get(s.id) ?? 0, cap);
-    return { id: s.id, name: s.name, category: s.category, device: s.deviceType, sessions: list.length, used, capacity: cap, downtime: down, utilization: cap ? (used / cap) * 100 : 0, availableUtil: cap - down > 0 ? (used / (cap - down)) * 100 : 0, value: list.reduce((x, b) => x + value(b), 0) };
+    const down = Math.min(downtime.get(s.unitId) ?? 0, cap);
+    return { id: s.id, name: s.name, category: s.category, device: s.deviceType, sessions: list.length, used, guest, capacity: cap, downtime: down, utilization: cap ? (used / cap) * 100 : 0, availableUtil: cap - down > 0 ? (used / (cap - down)) * 100 : 0, value: list.reduce((x, b) => x + value(b), 0) };
   });
   const bySession = group(active, (b) => { const k = sessionOf(b.startAt, b.endAt) ?? "OTHER"; return [k, SESSION_LABEL[k]]; }, v);
   const byWeekday = [1, 2, 3, 4, 5, 6, 0].map((d) => {
@@ -320,7 +335,7 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
   for (const blk of blocks) {
     const a = insMap.get(blk.instructorId) ?? { id: blk.instructorId, name: blk.instructor.profile?.fullName ?? blk.instructor.username, sessions: 0, hours: 0, completed: 0, declines: 0 };
     a.sessions++;
-    a.hours += hoursOf(blk);
+    a.hours += hoursOf(blk.booking ?? blk);
     if (blk.booking?.status === "COMPLETED") a.completed++;
     insMap.set(blk.instructorId, a);
   }

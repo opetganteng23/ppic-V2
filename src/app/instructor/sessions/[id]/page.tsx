@@ -7,6 +7,7 @@ import { STATUS_LABEL } from "@/lib/bookings";
 import { COMPETENCIES, SCORE_LABEL } from "@/lib/competency";
 import { fmtDateTime, fmtRange } from "@/lib/time";
 import { issueCertificateAction, saveLogbookAction } from "../../actions";
+import { ActualHoursForm } from "@/components/ops/actual-hours-form";
 
 export const metadata = { title: "Sesi" };
 
@@ -28,6 +29,12 @@ export default async function SessionDetail({ params }: PageProps<"/instructor/s
           <Card title="Peserta">
             <DL items={[["Nama", b.user.profile?.fullName], ["Pilot", b.pilotName], ["No. lisensi", b.user.profile?.licenseNo], ["Jam terbang", b.user.profile?.flightHours], ["Simulator", b.simulator.name], ["Booking", b.code]]} />
           </Card>
+          {["PENDING_REVIEW", "WAIT_PAYMENT", "PAYMENT_VALIDATION", "CONFIRMED", "COMPLETED"].includes(b.status) && (
+            <Card title="Jam aktual di simulator">
+              <p className="mb-3 text-xs text-slate-500">Isi jam mulai/selesai sebenarnya di perangkat. Bisa diubah kapan saja; setiap perubahan tercatat. Rekap jam & flight hours peserta memakai jam aktual.</p>
+              <ActualHoursForm target={{ type: "booking", id: b.id }} startAt={b.startAt.toISOString()} endAt={b.endAt.toISOString()} actualStartAt={b.actualStartAt?.toISOString() ?? null} actualEndAt={b.actualEndAt?.toISOString() ?? null} />
+            </Card>
+          )}
           <Card title="Logbook & penilaian">
             <ActionForm action={saveLogbookAction} resetOnSuccess>
               <input type="hidden" name="bookingId" value={b.id} />

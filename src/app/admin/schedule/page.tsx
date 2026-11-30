@@ -21,7 +21,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
   const start = wibToDate(from, "00:00");
   const end = wibToDate(addDaysKey(from, 7), "00:00");
   const [sims, res] = await Promise.all([
-    prisma.simulator.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { code: "asc" }] }),
+    prisma.simulatorUnit.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { code: "asc" }], include: { modes: { select: { deviceType: true } } } }),
     prisma.reservation.findMany({
       where: { releasedAt: null, startAt: { lt: end }, endAt: { gt: start } },
       include: { booking: { select: { id: true, code: true, status: true, personCount: true, leaseType: true, program: { select: { name: true } }, user: { select: { profile: { select: { fullName: true } } } }, instructorBlocks: { where: { releasedAt: null }, select: { id: true } } } } },
@@ -29,13 +29,14 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
     }),
   ]);
   // gabungkan baris per kursi menjadi satu blok per booking/maintenance
-  type Block = { key: string; simulatorId: string; startAt: Date; endAt: Date; seats: number; r: (typeof res)[number] };
+  // baris = unit fisik (FFS & FTD berbagi unit yang sama)
+  type Block = { key: string; unitId: string; startAt: Date; endAt: Date; seats: number; r: (typeof res)[number] };
   const blocks = new Map<string, Block>();
   for (const r of res) {
-    const key = `${r.simulatorId}|${r.bookingId ?? "M" + r.startAt.toISOString()}`;
+    const key = `${r.unitId}|${r.bookingId ?? "M" + r.startAt.toISOString()}`;
     const b = blocks.get(key);
     if (b) b.seats++;
-    else blocks.set(key, { key, simulatorId: r.simulatorId, startAt: r.startAt, endAt: r.endAt, seats: 1, r });
+    else blocks.set(key, { key, unitId: r.unitId, startAt: r.startAt, endAt: r.endAt, seats: 1, r });
   }
   const list = [...blocks.values()];
   return (
@@ -56,7 +57,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
           <table className="w-full min-w-[900px] table-fixed text-xs">
             <thead>
               <tr>
-                <th className="w-32 px-2 py-2 text-left">Simulator</th>
+                <th className="w-32 px-2 py-2 text-left">Unit</th>
                 {days.map((d) => (
                   <th key={d} className="px-2 py-2 text-left font-medium">{new Date(d + "T00:00:00Z").toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}</th>
                 ))}
@@ -65,17 +66,17 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {sims.map((s) => (
                 <tr key={s.id}>
-                  <td className="px-2 py-2 align-top font-medium">{s.name}<div className="text-slate-500">{s.seatCount} kursi</div></td>
+                  <td className="px-2 py-2 align-top font-medium">{s.name}<div className="text-slate-500">{s.seatCount} kursi · {s.modes.map((m) => m.deviceType).join("/")}</div></td>
                   {days.map((d) => (
                     <td key={d} className="space-y-1 px-1 py-1 align-top">
                       {list
-                        .filter((b) => b.simulatorId === s.id && wibDateKey(b.startAt) <= d && wibDateKey(new Date(b.endAt.getTime() - 1)) >= d)
+                        .filter((b) => b.unitId === s.id && wibDateKey(b.startAt) <= d && wibDateKey(new Date(b.endAt.getTime() - 1)) >= d)
                         .map((b) =>
                           b.r.kind === "MAINTENANCE" ? (
                             <div key={b.key} className="rounded bg-slate-200 px-1.5 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">🔧 {b.r.note}</div>
                           ) : (
                             <Link key={b.key} href={`/admin/bookings/${b.r.booking?.id}`} className={cn("block rounded px-1.5 py-1 hover:opacity-80", TONE[b.r.booking?.status ?? ""] ?? "bg-slate-100")}>
-                              {fmtTime(b.startAt)}–{fmtTime(b.endAt)} · {b.seats}/{s.seatCount}
+                              {fmtTime(b.startAt)}–{fmtTime(b.endAt)} · <b>{b.r.mode}</b> · {b.seats}/{s.seatCount}
                               <div className="truncate">{b.r.booking?.user.profile?.fullName}</div>
                               <div className="truncate opacity-70">{b.r.booking?.leaseType === "WET" ? b.r.booking.program?.name : "Dry"}{b.r.booking?.leaseType === "WET" && !b.r.booking.instructorBlocks.length ? " · ⚠ instruktur" : ""}</div>
                             </Link>

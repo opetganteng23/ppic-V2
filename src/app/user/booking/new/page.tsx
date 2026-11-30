@@ -15,7 +15,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/user/
   const logos = await getAircraftLogos();
   const sp = await searchParams;
   const [simulators, programs, user] = await Promise.all([
-    prisma.simulator.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { deviceType: "asc" }, { name: "asc" }] }),
+    prisma.simulator.findMany({ where: { isActive: true, unit: { isActive: true } }, include: { unit: true }, orderBy: [{ category: "asc" }, { deviceType: "asc" }, { name: "asc" }] }),
     prisma.trainingProgram.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { sortOrder: "asc" }] }),
     prisma.user.findUniqueOrThrow({ where: { id: me.id }, include: { profile: { include: { documents: true } }, company: { include: { members: { include: { profile: true } } } } } }),
   ]);
@@ -37,7 +37,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/user/
       )}
       <BookingForm
         logoSrc={Object.fromEntries((["BOEING", "AIRBUS"] as const).map((c) => [c, logos[c] ? `/api/aircraft-logo/${c.toLowerCase()}?v=${logos[c]!.v}` : `/brand/${c.toLowerCase()}.svg`]))}
-        simulators={simulators.map((s) => ({ id: s.id, name: s.name, category: s.category, deviceType: s.deviceType, seatCount: s.seatCount, dryRatePerHour: s.dryRatePerHour }))}
+        simulators={simulators.map((s) => ({ id: s.id, name: s.name, category: s.category, deviceType: s.deviceType, seatCount: s.unit.seatCount, dryRatePerHour: s.dryRatePerHour }))}
         programs={programs.map((p) => ({ id: p.id, name: p.name, category: p.category, deviceType: p.deviceType, price: p.pricePerPersonSession, description: p.description }))}
         minDate={minDate}
         maxDate={addDaysKey(todayWib(), RULES.maxLeadDays)}

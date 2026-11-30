@@ -6,9 +6,9 @@ import { RULES } from "./config";
 import { WET_SESSIONS, addDaysKey, dayDiff, todayWib, type WetSession } from "./time";
 
 /**
- * Asisten penjadwalan: bila sesi yang diminta penuh atau simulator sedang maintenance,
- * cari sesi kosong TERDEKAT di jenis simulator yang sama (pesawat & tipe perangkat sama,
- * mis. tetap FFS — tidak pernah mengganti FFS ke FTD), lengkap dengan instruktur yang bebas. Murni berbasis aturan & data reservasi aktual,
+ * Asisten penjadwalan: bila sesi yang diminta penuh, dipakai mode lain, atau unit sedang
+ * maintenance, cari sesi kosong TERDEKAT di unit fisik & mode yang SAMA (tetap FFS bila
+ * minta FFS — tidak pernah mengganti FFS ke FTD, tidak pindah unit), lengkap dengan instruktur yang bebas. Murni berbasis aturan & data reservasi aktual,
  * jadi hasilnya selalu bisa langsung dibooking (bukan tebakan model bahasa).
  */
 export type Suggestion = {
@@ -27,7 +27,7 @@ export type Suggestion = {
 };
 
 export type AssistantResult = {
-  requested: { available: boolean; reason: "OK" | "FULL" | "MAINTENANCE" | "PAST" | "UNKNOWN"; free: number };
+  requested: { available: boolean; reason: "OK" | "FULL" | "OTHER_MODE" | "MAINTENANCE" | "CLOSED" | "PAST" | "UNKNOWN"; free: number; busyMode?: string | null };
   suggestions: Suggestion[];
 };
 
@@ -43,8 +43,8 @@ type Input = {
 
 export async function suggestSchedule(input: Input): Promise<AssistantResult> {
   const base = await prisma.simulator.findUniqueOrThrow({ where: { id: input.simulatorId } });
-  // Hanya unit dengan jenis yang sama (pesawat + tipe perangkat). Unit yang diminta diutamakan.
-  const sims = await prisma.simulator.findMany({ where: { isActive: true, category: base.category, deviceType: base.deviceType } });
+  // Tetap di unit fisik & mode yang sama (satu unit hanya punya satu FFS dan satu FTD).
+  const sims = [base];
   sims.sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code));
   function rank(s: { id: string }) {
     return s.id === base.id ? 0 : 1;
@@ -64,6 +64,9 @@ export async function suggestSchedule(input: Input): Promise<AssistantResult> {
     return {
       free: Math.min(...parts.map((p) => p.free)),
       maintenance: parts.some((p) => p.maintenance),
+      // Jadwal kosong secara default: sesi wet hanya bisa dipakai bila dibuka petugas 142.
+      closed: parts.some((p) => p.open !== "WET"),
+      otherMode: parts.map((p) => (p.mode && p.mode !== base.deviceType ? p.mode : null)).find(Boolean) ?? null,
       startAt: parts[0].startAt,
       endAt: parts[parts.length - 1].endAt,
     };
@@ -74,7 +77,11 @@ export async function suggestSchedule(input: Input): Promise<AssistantResult> {
     ? { available: false, reason: dayDiff(today, input.date) < 0 ? "PAST" : "UNKNOWN", free: 0 }
     : req.maintenance
       ? { available: false, reason: "MAINTENANCE", free: 0 }
-      : req.free < input.personCount
+      : req.otherMode
+        ? { available: false, reason: "OTHER_MODE", free: 0, busyMode: req.otherMode }
+        : req.closed
+        ? { available: false, reason: "CLOSED", free: 0 }
+        : req.free < input.personCount
         ? { available: false, reason: "FULL", free: req.free }
         : { available: true, reason: "OK", free: req.free };
 
@@ -88,7 +95,7 @@ export async function suggestSchedule(input: Input): Promise<AssistantResult> {
       for (const sess of input.session === "FULL_DAY" ? (["FULL_DAY"] as WetSession[]) : (["MORNING", "AFTERNOON"] as WetSession[])) {
         if (s.id === base.id && d.date === input.date && sess === input.session) continue;
         const c = cell(s.id, d.date, sess);
-        if (!c || c.maintenance || c.free < input.personCount || c.startAt <= now || c.startAt < minStart) continue;
+        if (!c || c.maintenance || c.closed || c.free < input.personCount || c.startAt <= now || c.startAt < minStart) continue;
         const sameTime = d.date === input.date && sess === input.session;
         const dist = Math.abs(dayDiff(input.date, d.date)) * 2 + (sess === input.session ? 0 : 1);
         const devicePenalty = rank(s);
@@ -165,16 +172,16 @@ export async function applySuggestion(
 
 /**
  * Untuk maintenance mendadak: pindahkan booking yang bentrok ke slot kosong terdekat
- * di jenis simulator yang sama. Mengembalikan hasil per booking.
+ * di unit & mode yang sama, di luar rentang maintenance. Mengembalikan hasil per booking.
  */
-export async function relocateBookings(actor: import("./auth").CurrentUser, bookingIds: string[], avoid?: { simulatorId: string; startAt: Date; endAt: Date }) {
+export async function relocateBookings(actor: import("./auth").CurrentUser, bookingIds: string[], avoid?: { unitId: string; startAt: Date; endAt: Date }) {
   const { sessionOf, wibDateKey } = await import("./time");
   const results: { code: string; ok: boolean; detail: string }[] = [];
   for (const id of bookingIds) {
-    const b = await prisma.booking.findUniqueOrThrow({ where: { id } });
+    const b = await prisma.booking.findUniqueOrThrow({ where: { id }, include: { simulator: { select: { unitId: true } } } });
     const session = sessionOf(b.startAt, b.endAt) ?? "FULL_DAY";
     const r = await suggestSchedule({ simulatorId: b.simulatorId, date: wibDateKey(b.startAt), session, personCount: b.personCount, needInstructor: b.leaseType === "WET", excludeBookingId: b.id, limit: 10 });
-    const pick = r.suggestions.find((x) => !avoid || x.simulatorId !== avoid.simulatorId || new Date(x.endAt) <= avoid.startAt || new Date(x.startAt) >= avoid.endAt);
+    const pick = r.suggestions.find((x) => !avoid || b.simulator.unitId !== avoid.unitId || new Date(x.endAt) <= avoid.startAt || new Date(x.startAt) >= avoid.endAt);
     if (!pick) {
       results.push({ code: b.code, ok: false, detail: "tidak ada alternatif" });
       continue;

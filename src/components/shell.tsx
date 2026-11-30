@@ -7,7 +7,7 @@ import { MobileNav, NavLinks } from "./nav-links";
 import { Icon } from "./icons";
 import { BrandMark } from "./brand";
 
-const ROLE_LABEL: Record<string, string> = { USER: "Pelanggan", ADMIN: "Admin", FINANCE: "Finance", INSTRUCTOR: "Instruktur", REPORT: "Laporan" };
+const ROLE_LABEL: Record<string, string> = { USER: "Pelanggan", ADMIN: "Admin", FINANCE: "Finance", INSTRUCTOR: "Instruktur", REPORT: "Laporan", OPS142: "Petugas 142" };
 import { staffUnreadCount } from "@/lib/support";
 
 export type NavItem = { href: string; label: string };
@@ -29,6 +29,7 @@ export const NAV: Record<string, NavItem[]> = {
     { href: "/admin/bookings", label: "Booking" },
     { href: "/admin/chat", label: "Chat" },
     { href: "/admin/schedule", label: "Jadwal" },
+    { href: "/ops", label: "Kalender 142" },
     { href: "/admin/verifications", label: "Verifikasi" },
     { href: "/admin/users", label: "Pengguna" },
     { href: "/admin/companies", label: "Perusahaan" },
@@ -60,6 +61,13 @@ export const NAV: Record<string, NavItem[]> = {
     { href: "/instructor/chat", label: "Chat admin" },
   ],
   REPORT: [{ href: "/report", label: "Laporan" }],
+  // Petugas 142: penjadwalan & operasional saja, tanpa menu keuangan.
+  OPS142: [
+    { href: "/ops", label: "Kalender" },
+    { href: "/ops/instructors", label: "Ketersediaan instruktur" },
+    { href: "/ops/guests", label: "Tamu & kunjungan" },
+    { href: "/ops/report", label: "Laporan operasional" },
+  ],
 };
 
 export async function Shell({ user, nav, children }: { user: CurrentUser; nav: NavItem[]; children: ReactNode }) {

@@ -6,7 +6,8 @@
  *   npx tsx scripts/dummy-data.ts --clean    → hapus semua data dummy
  *
  * Penanda dummy: email *@dummy.ppic.test, kode booking/invoice "DMY-", nama perusahaan "(Dummy)",
- * catatan maintenance "[DUMMY]". Akun dummy tidak bisa dipakai login (password acak).
+ * catatan maintenance / slot dibuka / pemakaian tamu "[DUMMY]". Akun dummy tidak bisa dipakai login (password acak).
+ * Termasuk: slot yang dibuka petugas 142 (jadwal kosong secara default), pemakaian tamu, dan jam aktual.
  * Data asli tidak disentuh.
  */
 import { config } from "dotenv";
@@ -56,6 +57,9 @@ async function clean() {
   // cascade: payment, refund, reservasi, jadwal instruktur, logbook, nilai, sertifikat
   const bookings = await db.booking.deleteMany({ where: { code: { startsWith: "DMY-" } } });
   await db.reservation.deleteMany({ where: { note: { startsWith: "[DUMMY]" } } });
+  // Tabel role 142 (bisa belum ada bila migrasi ops_142 belum dijalankan).
+  await db.guestUse.deleteMany({ where: { note: { startsWith: "[DUMMY]" } } }).catch(() => undefined); // reservasi tamu ikut terhapus (cascade)
+  await db.scheduleOpening.deleteMany({ where: { note: { startsWith: "[DUMMY]" } } }).catch(() => undefined);
   await db.companyInvoice.deleteMany({ where: { number: { startsWith: "DMY-" } } });
   await db.instructorBlock.deleteMany({ where: { instructorId: { in: users } } });
   await db.notification.deleteMany({ where: { userId: { in: users } } });
@@ -70,7 +74,7 @@ async function main() {
   if (mode === "--clean") return clean();
   if (await db.user.count({ where: { email: { endsWith: DOMAIN } } })) throw new Error("Data dummy sudah ada. Jalankan --clean dulu.");
 
-  const sims = await db.simulator.findMany({ where: { isActive: true }, orderBy: { code: "asc" } });
+  const sims = await db.simulator.findMany({ where: { isActive: true }, orderBy: { code: "asc" }, include: { unit: true } });
   const programs = await db.trainingProgram.findMany({ where: { isActive: true }, orderBy: { code: "asc" } });
   if (!sims.length) throw new Error("Simulator belum ada. Jalankan npm run db:seed dulu.");
 
@@ -80,7 +84,7 @@ async function main() {
   const companies: Prisma.CompanyCreateManyInput[] = [];
   let n = 0;
   const addUser = (
-    role: "USER" | "INSTRUCTOR" | "FINANCE",
+    role: "USER" | "INSTRUCTOR" | "FINANCE" | "OPS142",
     extra: Partial<Prisma.UserCreateManyInput> = {},
     reg: "PERSONAL" | "COMPANY" = "PERSONAL",
     companyName?: string,
@@ -89,7 +93,7 @@ async function main() {
     const id = randomUUID();
     const fullName = `${FIRST[n % FIRST.length]} ${LAST[(n * 7) % LAST.length]}`;
     const joined = new Date(today.getTime() - int(30, 400) * DAY);
-    const staff = role === "FINANCE";
+    const staff = role === "FINANCE" || role === "OPS142";
     users.push({ id, username: `dummy${n}`, email: `dummy${n}${DOMAIN}`, passwordHash, role, emailVerifiedAt: joined, createdAt: joined, ...extra });
     profiles.push({
       userId: id, fullName, registrationType: reg, companyName, phone: `08${int(1000000000, 1999999999)}`,
@@ -100,6 +104,7 @@ async function main() {
   };
 
   const finance = addUser("FINANCE");
+  const ops142 = addUser("OPS142");
   const instructors = Array.from({ length: 6 }, () => addUser("INSTRUCTOR"));
   const personal = Array.from({ length: 30 }, () => ({ ...addUser("USER"), companyId: null as string | null, mode: "PREPAID" as string }));
   const members = COMPANIES.flatMap((c, idx) => {
@@ -126,10 +131,15 @@ async function main() {
   const logbooks: Prisma.LogbookEntryCreateManyInput[] = [];
   const grades: Prisma.CompetencyGradeCreateManyInput[] = [];
   const certificates: Prisma.CertificateCreateManyInput[] = [];
+  const openings: Prisma.ScheduleOpeningCreateManyInput[] = [];
+  const guestUses: Prisma.GuestUseCreateManyInput[] = [];
+  const DUMMY = "[DUMMY]";
 
   // Reservasi asli yang masih aktif tidak boleh ditimpa.
-  const real = await db.reservation.findMany({ where: { releasedAt: null }, select: { simulatorId: true, startAt: true, endAt: true } });
-  const blocked = (simId: string, s: Date, e: Date) => real.some((r) => r.simulatorId === simId && r.startAt < e && r.endAt > s);
+  // FFS & FTD satu unit fisik: cek per unit, bukan per mode.
+  const real = await db.reservation.findMany({ where: { releasedAt: null }, select: { unitId: true, startAt: true, endAt: true } });
+  const blocked = (unitId: string, s: Date, e: Date) => real.some((r) => r.unitId === unitId && r.startAt < e && r.endAt > s);
+  const units = [...new Set(sims.map((x) => x.unitId))].map((id) => sims.filter((x) => x.unitId === id));
 
   const start = today.getTime() - 365 * DAY;
   for (let t = start; t <= today.getTime() + 28 * DAY; t += DAY) {
@@ -143,17 +153,27 @@ async function main() {
 
     for (const [from, to] of SESSIONS) {
       const busy = new Set<string>(); // instruktur yang sudah dipakai di sesi ini
-      for (const sim of sims) {
-        const base = sim.deviceType === "FFS" ? 0.55 : 0.35;
-        if (!chance(base * growth * season * (dow === 6 ? 0.5 : 1) * (past ? 1 : 0.6))) continue;
+      for (const modes of units) {
+        // Satu unit hanya satu mode per sesi: FFS lebih sering dipakai daripada FTD.
+        const sessStart = at(key, from);
+        const sessEnd = at(key, to);
+        const openWet = () => openings.push({ unitId: modes[0].unitId, leaseType: "WET", startAt: sessStart, endAt: sessEnd, note: DUMMY, createdById: ops142.id, createdAt: new Date(sessStart.getTime() - int(10, 40) * DAY) });
+        if (!chance(0.7 * growth * season * (dow === 6 ? 0.5 : 1) * (past ? 1 : 0.6))) {
+          // Sesi kosong: sebagian tetap dibuka petugas 142 (tampil "tersedia" di kalender publik).
+          if (!blocked(modes[0].unitId, sessStart, sessEnd) && chance(past ? 0.5 : 0.75)) openWet();
+          continue;
+        }
+        const ffs = modes.find((x) => x.deviceType === "FFS");
+        const sim = ffs && (modes.length === 1 || chance(0.62)) ? ffs : pick(modes.filter((x) => x !== ffs).length ? modes.filter((x) => x !== ffs) : modes);
+        const seatCount = sim.unit.seatCount;
         const startAt = at(key, from);
         const endAt = at(key, to);
-        if (blocked(sim.id, startAt, endAt)) continue;
+        if (blocked(sim.unitId, startAt, endAt)) continue;
 
         // sesekali maintenance (mengunci semua kursi)
         if (chance(0.012)) {
-          for (let seat = 1; seat <= sim.seatCount; seat++)
-            reservations.push({ simulatorId: sim.id, seat, startAt, endAt, kind: "MAINTENANCE", note: "[DUMMY] Perawatan berkala" });
+          for (let seat = 1; seat <= seatCount; seat++)
+            reservations.push({ simulatorId: sim.id, unitId: sim.unitId, mode: null, seat, startAt, endAt, kind: "MAINTENANCE", note: "[DUMMY] Perawatan berkala" });
           continue;
         }
 
@@ -161,8 +181,10 @@ async function main() {
         const options = programs.filter((p) => p.category === sim.category && p.deviceType === sim.deviceType);
         const wet = options.length > 0 && chance(0.65);
         const program = wet ? pick(options) : null;
-        const persons = wet && chance(0.4) ? Math.min(2, sim.seatCount) : 1;
+        const persons = wet && chance(0.4) ? Math.min(2, seatCount) : 1;
         const price = program ? program.pricePerPersonSession * persons : sim.dryRatePerHour * 4;
+        // Booking hanya bisa dibuat di slot yang dibuka 142: wet per sesi, dry sebagai rentang jam.
+        openings.push({ unitId: sim.unitId, leaseType: wet ? "WET" : "DRY", startAt, endAt, note: DUMMY, createdById: ops142.id, createdAt: new Date(startAt.getTime() - int(20, 60) * DAY) });
 
         const status = past
           ? chance(0.86) ? ("COMPLETED" as const) : pick(["CANCELLED", "CANCELLED", "EXPIRED", "REJECTED"] as const)
@@ -170,6 +192,8 @@ async function main() {
 
         const id = randomUUID();
         const created = new Date(Math.min(startAt.getTime() - int(3, 30) * DAY, Date.now() - int(1, 72) * 3_600_000));
+        // Jam aktual di perangkat untuk sesi selesai: kadang mulai terlambat / selesai lebih cepat.
+        const actual = status === "COMPLETED" && chance(0.6) ? { actualStartAt: new Date(startAt.getTime() + int(0, 25) * 60_000), actualEndAt: new Date(endAt.getTime() + int(-20, 10) * 60_000) } : {};
         const code = `DMY-${key.slice(2).replace(/-/g, "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
         const billed = cust.mode === "INVOICE" && status !== "EXPIRED" && status !== "REJECTED";
         const confirmed = status === "COMPLETED" || status === "CONFIRMED" || status === "CANCELLED";
@@ -177,7 +201,7 @@ async function main() {
         const holdUntil = new Date(Date.now() + 3 * DAY);
         bookings.push({
           id, code, userId: cust.id, createdById: cust.id, simulatorId: sim.id,
-          leaseType: wet ? "WET" : "DRY", programId: program?.id, personCount: persons, startAt, endAt, status,
+          leaseType: wet ? "WET" : "DRY", programId: program?.id, personCount: persons, startAt, endAt, status, ...actual,
           priceAmount: status === "CANCELLED" && billed ? Math.round(price * 0.25) : price,
           taxPercent: TAX, taxIncluded: true, companyId: cust.companyId, billedToCompany: billed,
           submittedAt: created, createdAt: created,
@@ -188,10 +212,10 @@ async function main() {
         });
 
         // wet memakai kursi sejumlah peserta; dry menyewa seluruh perangkat
-        const used = wet ? persons : sim.seatCount;
+        const used = wet ? persons : seatCount;
         for (let seat = 1; seat <= used; seat++)
           reservations.push({
-            simulatorId: sim.id, seat, startAt, endAt, bookingId: id, createdAt: created,
+            simulatorId: sim.id, unitId: sim.unitId, mode: sim.deviceType, seat, startAt, endAt, bookingId: id, createdAt: created,
             releasedAt: released ? new Date(created.getTime() + 2 * 3_600_000) : null,
             releaseReason: released ? (status as "CANCELLED" | "EXPIRED" | "REJECTED") : null,
           });
@@ -233,6 +257,28 @@ async function main() {
             });
         }
       }
+    }
+  }
+
+  // Pemakaian tamu/maskapai (dicatat 142): sore hari 16:30–18:30 di luar sesi wet, ±2–3 per bulan per unit.
+  const GUESTS = [["Garuda Indonesia (Dummy)", "Evaluasi simulator oleh tim training"], ["Lion Air (Dummy)", "Kunjungan kerja"], ["DKPPU (Dummy)", "Inspeksi / audit perangkat"], ["Citilink (Dummy)", "Familiarisasi instruktur"], ["Kunjungan sekolah (Dummy)", "Pengenalan simulator untuk siswa"]] as const;
+  for (let t = start; t <= today.getTime() + 28 * DAY; t += DAY) {
+    const key = wibKey(new Date(t));
+    if (new Date(`${key}T00:00:00Z`).getUTCDay() === 0) continue;
+    for (const modes of units) {
+      if (!chance(0.11)) continue;
+      const s = at(key, "16:30");
+      const e = at(key, pick(["17:30", "18:00", "18:30"] as const));
+      if (blocked(modes[0].unitId, s, e)) continue;
+      const [guestName, purpose] = pick(GUESTS);
+      const id = randomUUID();
+      const sim = modes.find((x) => x.deviceType === "FFS") ?? modes[0];
+      const pastGuest = e.getTime() < Date.now();
+      guestUses.push({
+        id, unitId: sim.unitId, simulatorId: sim.id, guestName, purpose, note: DUMMY, startAt: s, endAt: e, createdById: ops142.id, createdAt: new Date(s.getTime() - int(0, 5) * DAY),
+        ...(pastGuest && chance(0.5) ? { actualStartAt: new Date(s.getTime() + int(0, 15) * 60_000), actualEndAt: new Date(e.getTime() + int(-15, 20) * 60_000) } : {}),
+      });
+      for (let seat = 1; seat <= sim.unit.seatCount; seat++) reservations.push({ simulatorId: sim.id, unitId: sim.unitId, mode: null, seat, startAt: s, endAt: e, kind: "GUEST_USE", guestUseId: id, note: `${DUMMY} Tamu` });
     }
   }
 
@@ -279,9 +325,15 @@ async function main() {
     invoicePerusahaan: invoices.length,
     logbook: logbooks.length,
     sertifikat: certificates.length,
+    slotDibuka: openings.length,
+    pemakaianTamu: guestUses.length,
     nilaiLayananRp: bookings.filter((b) => b.status === "COMPLETED" || b.status === "CONFIRMED").reduce((s, b) => s + (b.priceAmount ?? 0), 0).toLocaleString("id-ID"),
   });
   if (mode !== "--apply") return console.log("Pratinjau saja. Tambahkan --apply untuk menulis ke database.");
+
+  // Slot yang sudah dibuka petugas 142 sungguhan tidak boleh ditumpuk (constraint ScheduleOpening_no_overlap).
+  const realOpen = await db.scheduleOpening.findMany({ where: { closedAt: null }, select: { unitId: true, startAt: true, endAt: true } });
+  const openData = openings.filter((o) => !realOpen.some((r) => r.unitId === o.unitId && r.startAt < (o.endAt as Date) && r.endAt > (o.startAt as Date)));
 
   function chunks<T>(a: T[], size = 500): T[][] {
     return Array.from({ length: Math.ceil(a.length / size) }, (_, i) => a.slice(i * size, (i + 1) * size));
@@ -292,6 +344,8 @@ async function main() {
       await tx.user.createMany({ data: users });
       await tx.profile.createMany({ data: profiles });
       await tx.companyInvoice.createMany({ data: invoices });
+      for (const c of chunks(openData, 1000)) await tx.scheduleOpening.createMany({ data: c });
+      for (const c of chunks(guestUses)) await tx.guestUse.createMany({ data: c });
       for (const c of chunks(bookings)) await tx.booking.createMany({ data: c });
       for (const c of chunks(reservations)) await tx.reservation.createMany({ data: c });
       for (const c of chunks(payments)) await tx.payment.createMany({ data: c });

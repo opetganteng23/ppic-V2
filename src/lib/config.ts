@@ -14,6 +14,8 @@ export const RULES = {
   /** Jam operasional simulator (WIB) untuk DRY lease. */
   openHour: 6,
   closeHour: 22,
+  /** Wet lease (training): maksimal peserta per sesi 4 jam pada satu unit. */
+  wetMaxPersons: 2,
   /** User boleh batal/reschedule sendiri sampai H-N sebelum sesi. */
   selfServiceCutoffDays: 3,
 } as const;

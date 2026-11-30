@@ -38,13 +38,14 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
   const docs = checkDocs(b.user.profile?.documents ?? [], await requiredDocs(b.leaseType, Boolean(b.companyId)), b.startAt);
   const instructors = b.leaseType === "WET" && active ? await availableInstructors(b.startAt, b.endAt, { category: b.simulator.category, excludeBookingId: b.id }) : [];
   const assigned = new Set(b.instructorBlocks.map((i) => i.instructorId));
-  const sims = await prisma.simulator.findMany({ where: { isActive: true, category: b.simulator.category, deviceType: b.simulator.deviceType } });
+  // Pindah jadwal tetap di unit & mode yang sama (FFS tidak pernah diganti FTD).
+  const sims = await prisma.simulator.findMany({ where: { isActive: true, unitId: b.simulator.unitId, deviceType: b.simulator.deviceType } });
   const settings = await getBusinessSettings();
   const curSession = sessionOf(b.startAt, b.endAt);
   const assist = active && curSession && b.startAt > new Date()
     ? await suggestSchedule({ simulatorId: b.simulatorId, date: wibDateKey(b.startAt), session: curSession, personCount: b.personCount, needInstructor: b.leaseType === "WET", excludeBookingId: b.id, limit: 5 })
     : null;
-  const maintenanceHere = b.reservations.length === 0 ? false : await prisma.reservation.count({ where: { simulatorId: b.simulatorId, kind: "MAINTENANCE", releasedAt: null, startAt: { lt: b.endAt }, endAt: { gt: b.startAt } } }) > 0;
+  const maintenanceHere = b.reservations.length === 0 ? false : await prisma.reservation.count({ where: { unitId: b.simulator.unitId, kind: "MAINTENANCE", releasedAt: null, startAt: { lt: b.endAt }, endAt: { gt: b.startAt } } }) > 0;
   const logs = await prisma.auditLog.findMany({ where: { targetId: { in: [b.id, ...b.payments.map((p) => p.id)] } }, include: { actor: { include: { profile: true } } }, orderBy: { createdAt: "desc" }, take: 30 });
 
   return (

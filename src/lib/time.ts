@@ -88,3 +88,13 @@ export function fromNow(ms: number) {
 export function msSince(d: Date | string | number) {
   return Date.now() - new Date(d).getTime();
 }
+
+/** Rentang aktual di perangkat (jam aktual bila sudah diisi, selain itu jam jadwal). */
+export function actualRange(b: { startAt: Date; endAt: Date; actualStartAt?: Date | null; actualEndAt?: Date | null }) {
+  return { startAt: b.actualStartAt ?? b.startAt, endAt: b.actualEndAt ?? b.endAt };
+}
+/** Jam terpakai berdasarkan jam aktual (dipakai laporan jam simulator & flight hours). */
+export function actualHours(b: { startAt: Date; endAt: Date; actualStartAt?: Date | null; actualEndAt?: Date | null }) {
+  const r = actualRange(b);
+  return Math.max(0, hoursBetween(r.startAt, r.endAt));
+}

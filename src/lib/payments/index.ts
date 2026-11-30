@@ -108,7 +108,7 @@ async function markBookingPaid(tx: Tx, bookingId: string, kind: "FULL" | "DEPOSI
  * pembayaran terlambat, coba pegang slot lagi; kalau sudah diambil orang, tandai untuk refund.
  */
 export async function handleGatewaySuccess(invoiceNumber: string, externalRef: string | null, amount: number | null) {
-  const p = await prisma.payment.findUnique({ where: { invoiceNumber }, include: { booking: { include: { simulator: true } } } });
+  const p = await prisma.payment.findUnique({ where: { invoiceNumber }, include: { booking: { include: { simulator: { include: { unit: true } } } } } });
   if (!p) return "unknown-invoice";
   if (p.status === "PAID") return "already-paid";
   if (amount != null && amount !== p.amount) {
@@ -124,7 +124,7 @@ export async function handleGatewaySuccess(invoiceNumber: string, externalRef: s
         await holdSeats(tx, {
           simulatorId: p.booking.simulatorId,
           range: p.booking,
-          seats: seatsNeeded(p.booking, p.booking.simulator.seatCount),
+          seats: seatsNeeded(p.booking, p.booking.simulator.unit.seatCount),
           bookingId: p.bookingId,
         });
         await tx.booking.update({ where: { id: p.bookingId }, data: { status: "WAIT_PAYMENT" } });

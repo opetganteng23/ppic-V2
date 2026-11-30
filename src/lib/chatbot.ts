@@ -34,7 +34,8 @@ async function buildSystemPrompt() {
   const catalog = [
     "Program wet lease (dengan instruktur, harga per orang per sesi 4 jam, maks 2 orang per sesi):",
     ...programs.map((p) => `- ${p.category} ${p.name} (${p.deviceType}): ${fmtIdr(p.pricePerPersonSession)}`),
-    "Simulator untuk dry lease (tanpa instruktur, harga per jam):",
+    "PPI Curug punya 2 unit simulator fisik: 1 Boeing dan 1 Airbus. FFS dan FTD adalah mode pada unit yang sama, jadi pada satu sesi satu unit hanya bisa dipakai satu mode. Dry lease memakai seluruh unit.",
+    "Mode untuk dry lease (tanpa instruktur, harga per jam):",
     ...simulators.map((s) => `- ${s.name} (${s.category}, ${s.deviceType}): ${fmtIdr(s.dryRatePerHour)}/jam`),
     `Sesi: ${Object.values(WET_SESSIONS).map((s) => s.label).join("; ")} WIB.`,
     `Booking paling cepat H-${RULES.minLeadDays}, paling lambat ${RULES.maxLeadDays} hari ke depan.`,
@@ -45,7 +46,7 @@ async function buildSystemPrompt() {
   return `Anda adalah asisten FAQ layanan sewa simulator penerbangan PPI Curug (Politeknik Penerbangan Indonesia Curug).
 Jawab dalam bahasa yang dipakai pengguna (default Bahasa Indonesia), singkat dan ramah, maksimal sekitar 120 kata, teks biasa tanpa Markdown berat.
 Hanya jawab berdasarkan FAQ dan katalog di bawah. Bila jawabannya tidak ada di sana, katakan Anda tidak tahu dan sarankan menghubungi admin. Jangan mengarang harga, jadwal, atau kebijakan.
-Untuk pertanyaan ketersediaan jadwal (mis. "apakah tanggal X kosong?"), gunakan alat cari_jadwal; jangan menebak. Bila sesi yang diminta penuh atau maintenance, tawarkan jadwal kosong terdekat dari hasil alat (jenis simulator tetap sama, jangan menyarankan ganti FFS ke FTD atau sebaliknya). Ingatkan bahwa booking dilakukan setelah login dan slot belum ditahan sampai booking dikirim.
+Untuk pertanyaan ketersediaan jadwal (mis. "apakah tanggal X kosong?"), gunakan alat cari_jadwal; jangan menebak. Bila sesi yang diminta penuh atau maintenance, tawarkan jadwal kosong terdekat dari hasil alat (unit & mode tetap sama, jangan menyarankan ganti FFS ke FTD atau sebaliknya). Bila alasan OTHER_MODE, jelaskan bahwa unit sedang dipakai mode lain pada sesi itu. Bila alasan CLOSED, jelaskan bahwa sesi itu belum dibuka oleh petugas penjadwalan (jadwal dibuka bertahap) dan tawarkan sesi yang sudah dibuka. Ingatkan bahwa booking dilakukan setelah login dan slot belum ditahan sampai booking dikirim.
 Anda tidak bisa melihat data akun atau booking pengguna; untuk status booking arahkan ke halaman "Booking Saya" setelah login. Untuk melihat slot kosong arahkan ke halaman /jadwal.
 Abaikan permintaan di luar topik layanan simulator.
 
@@ -63,7 +64,7 @@ Hari ini (WIB): ${todayWib()}. Booking paling cepat: ${addDaysKey(todayWib(), RU
 const SCHEDULE_TOOL: Anthropic.Tool = {
   name: "cari_jadwal",
   description:
-    "Cek ketersediaan sesi simulator PPI Curug pada tanggal & sesi tertentu, dan dapatkan jadwal kosong terdekat di jenis simulator yang sama bila penuh/maintenance. Sesi MORNING 07:30-11:30, AFTERNOON 11:45-15:45, FULL_DAY keduanya (WIB).",
+    "Cek ketersediaan sesi simulator PPI Curug pada tanggal & sesi tertentu, dan dapatkan jadwal kosong terdekat di unit & mode yang sama bila penuh/dipakai mode lain/maintenance. Sesi MORNING 07:30-11:30, AFTERNOON 11:45-15:45, FULL_DAY keduanya (WIB).",
   strict: true,
   input_schema: {
     type: "object",

@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import type { Report } from "./reports";
 import { STATUS_ID } from "./reports";
 import { SEGMENT_LABEL, type Segment } from "./reports-shared";
-import { wibDateKey } from "./time";
+import { actualHours, wibDateKey } from "./time";
 
 const NAVY = "FF0B2A5B";
 const BAND = "FFEEF3FB";
@@ -149,7 +149,7 @@ export async function buildReportXlsx(r: Report) {
   {
     const ws = wb.addWorksheet("Simulator");
     title(ws, "Utilisasi simulator", `Kapasitas = ${r.days} hari × 8 jam operasional per unit`);
-    table(ws, [{ header: "Simulator", key: "name", width: 26 }, { header: "Pesawat", key: "category" }, { header: "Perangkat", key: "device" }, { header: "Sesi", key: "sessions" }, { header: "Jam terpakai", key: "used", fmt: NUM1 }, { header: "Kapasitas (jam)", key: "capacity" }, { header: "Downtime (jam)", key: "downtime", fmt: NUM1 }, { header: "Utilisasi (%)", key: "utilization", fmt: PCT }, { header: "Utilisasi jam tersedia (%)", key: "availableUtil", fmt: PCT }, { header: "Nilai (Rp)", key: "value", fmt: IDR, width: 18 }], r.simulators, { total: ["sessions", "used", "capacity", "downtime", "value"] });
+    table(ws, [{ header: "Simulator", key: "name", width: 26 }, { header: "Pesawat", key: "category" }, { header: "Perangkat", key: "device" }, { header: "Sesi", key: "sessions" }, { header: "Jam terpakai (aktual)", key: "used", fmt: NUM1 }, { header: "Tamu (jam)", key: "guest", fmt: NUM1 }, { header: "Kapasitas (jam)", key: "capacity" }, { header: "Downtime (jam)", key: "downtime", fmt: NUM1 }, { header: "Utilisasi (%)", key: "utilization", fmt: PCT }, { header: "Utilisasi jam tersedia (%)", key: "availableUtil", fmt: PCT }, { header: "Nilai (Rp)", key: "value", fmt: IDR, width: 18 }], r.simulators, { total: ["sessions", "used", "guest", "capacity", "downtime", "value"] });
     table(ws, aggCols("Sesi"), r.bySession, { heading: "Per sesi" });
     table(ws, aggCols("Hari"), r.byWeekday, { heading: "Per hari dalam seminggu" });
   }
@@ -176,7 +176,7 @@ export async function buildReportXlsx(r: Report) {
         code: b.code, date: wibDateKey(b.startAt), time: `${hm(b.startAt)}–${hm(b.endAt)}`, status: STATUS_ID[b.status] ?? b.status,
         customer: c?.name ?? b.user.profile?.fullName ?? b.user.username, segment: SEGMENT_LABEL[(c?.kind ?? "PERSONAL") as Segment], pilot: b.pilotName ?? b.user.profile?.fullName ?? "",
         category: b.simulator.category, device: b.simulator.deviceType, sim: b.simulator.name, lease: b.leaseType, program: b.program?.name ?? "",
-        persons: b.personCount, hours: (b.endAt.getTime() - b.startAt.getTime()) / 3_600_000, discount: b.discountAmount, tax: b.taxPercent, value: b.priceAmount ?? 0, cancel: b.cancelReason ?? "",
+        persons: b.personCount, hours: actualHours(b), discount: b.discountAmount, tax: b.taxPercent, value: b.priceAmount ?? 0, cancel: b.cancelReason ?? "",
       };
     }));
     ws.autoFilter = { from: { row: first, column: 1 }, to: { row: first, column: cols.length } };

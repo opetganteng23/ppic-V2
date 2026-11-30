@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { Card, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { COMPETENCIES } from "@/lib/competency";
-import { fmtShortDate } from "@/lib/time";
+import { actualHours, fmtShortDate } from "@/lib/time";
 
 export const metadata = { title: "Progres & jam terbang" };
 
@@ -16,7 +16,8 @@ export default async function ProgressPage() {
       orderBy: { startAt: "desc" },
     }),
   ]);
-  const hours = (b: { startAt: Date; endAt: Date }) => (b.endAt.getTime() - b.startAt.getTime()) / 3_600_000;
+  // Jam simulator = jam aktual di perangkat (diisi instruktur/petugas 142), bukan jam jadwal.
+  const hours = (b: Parameters<typeof actualHours>[0]) => actualHours(b);
   const simHours = done.reduce((s, b) => s + hours(b), 0);
   const byDevice = done.reduce<Record<string, number>>((m, b) => ((m[`${b.simulator.category} ${b.simulator.deviceType}`] = (m[`${b.simulator.category} ${b.simulator.deviceType}`] ?? 0) + hours(b)), m), {});
   // Rata-rata nilai per kompetensi dari semua sesi

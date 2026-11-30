@@ -69,7 +69,7 @@ export function validateTiming(input: Pick<NewBookingInput, "startAt" | "endAt" 
   }
 }
 
-/** Jumlah kursi yang dipegang: DRY = seluruh simulator, lainnya = jumlah orang. */
+/** Jumlah kursi unit yang dipegang: DRY = seluruh unit (tidak bisa campur dengan wet), lainnya = jumlah orang. */
 export function seatsNeeded(input: { leaseType: LeaseType; personCount: number }, seatCount: number) {
   if (input.leaseType === "DRY") return seatCount;
   return input.personCount;
@@ -85,10 +85,10 @@ export async function createBooking(actor: CurrentUser, input: NewBookingInput, 
   validateTiming(input, { staff });
 
   const [sim, owner] = await Promise.all([
-    prisma.simulator.findUnique({ where: { id: input.simulatorId } }),
+    prisma.simulator.findUnique({ where: { id: input.simulatorId }, include: { unit: true } }),
     prisma.user.findUnique({ where: { id: input.userId }, include: { profile: { include: { documents: true } } } }),
   ]);
-  if (!sim || !sim.isActive) throw new BookingError("Simulator tidak tersedia");
+  if (!sim || !sim.isActive || !sim.unit.isActive) throw new BookingError("Simulator tidak tersedia");
   let program = null;
   if (input.leaseType === "WET") {
     program = input.programId ? await prisma.trainingProgram.findUnique({ where: { id: input.programId } }) : null;
@@ -99,8 +99,12 @@ export async function createBooking(actor: CurrentUser, input: NewBookingInput, 
   }
   if (!owner?.profile) throw new BookingError("Lengkapi profil terlebih dahulu");
   if (owner.profile.status === "REJECTED") throw new BookingError("Profil ditolak admin. Perbarui profil Anda terlebih dahulu.");
-  const seats = seatsNeeded(input, sim.seatCount);
-  if (seats < 1 || seats > sim.seatCount) throw new BookingError(`Jumlah orang maksimal ${sim.seatCount}`);
+  const seatCount = sim.unit.seatCount;
+  const seats = seatsNeeded(input, seatCount);
+  const maxPersons = input.leaseType === "WET" ? Math.min(seatCount, RULES.wetMaxPersons) : seatCount;
+  if (input.personCount < 1 || input.personCount > maxPersons || seats > seatCount) throw new BookingError(`Jumlah orang maksimal ${maxPersons} per sesi`);
+  // Jadwal kosong secara default: pengguna hanya bisa booking di slot yang dibuka petugas 142 / admin.
+  if (!staff) await assertBookable(sim.unitId, input.leaseType, input);
 
   const companyId = input.companyId ?? owner.companyId ?? null;
   const docs = checkDocs(owner.profile.documents, await requiredDocs(input.leaseType, Boolean(companyId)), input.startAt);
@@ -297,23 +301,49 @@ export async function completeBooking(actor: CurrentUser, bookingId: string) {
 
 export { releaseExpiredHolds, SlotConflictError };
 
+/** Staf penjadwalan: admin & petugas 142 (boleh memindah jadwal kapan saja). */
+export const isScheduler = (role: string) => role === "ADMIN" || role === "OPS142";
+
+async function assertBookable(unitId: string, leaseType: LeaseType, range: { startAt: Date; endAt: Date }) {
+  const { assertOpen, SlotClosedError } = await import("./openings");
+  try {
+    await assertOpen(prisma, unitId, leaseType, range);
+  } catch (e) {
+    if (e instanceof SlotClosedError) throw new BookingError(e.message);
+    throw e;
+  }
+}
+
 /**
  * Pindah jadwal (admin kapan saja, user sampai H-cutoff). Reservasi lama dilepas dan
  * yang baru dipegang dalam satu transaksi; instruktur yang sama dicoba ditugaskan ulang.
  */
 export async function moveBooking(actor: CurrentUser, bookingId: string, range: { startAt: Date; endAt: Date }, simulatorId?: string) {
   const b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { instructorBlocks: { where: { releasedAt: null } }, simulator: true } });
-  const staff = actor.role === "ADMIN";
+  const staff = isScheduler(actor.role);
   if (!staff && b.userId !== actor.id) throw new BookingError("Tidak diizinkan");
   if (!(ACTIVE_STATUSES as readonly string[]).includes(b.status)) throw new BookingError("Booking ini tidak bisa dipindah");
+  if (actor.role === "OPS142" && simulatorId && simulatorId !== b.simulatorId) {
+    // Petugas 142 hanya menggeser waktu di unit & mode yang sama.
+    throw new BookingError("Petugas 142 hanya bisa menggeser jadwal di unit & mode yang sama");
+  }
   if (!staff) {
     if (dayDiff(todayWib(), wibDateKey(b.startAt)) < RULES.selfServiceCutoffDays) throw new BookingError(`Reschedule mandiri hanya sampai H-${RULES.selfServiceCutoffDays}. Hubungi admin.`);
     validateTiming({ ...range, leaseType: b.leaseType }, { staff: false });
+    const target = simulatorId ? await prisma.simulator.findUniqueOrThrow({ where: { id: simulatorId } }) : b.simulator;
+    await assertBookable(target.unitId, b.leaseType, range);
   } else if (range.endAt <= range.startAt) throw new BookingError("Jam selesai harus setelah jam mulai");
+  if (range.startAt.getTime() === b.startAt.getTime() && range.endAt.getTime() === b.endAt.getTime() && (!simulatorId || simulatorId === b.simulatorId)) {
+    throw new BookingError("Jadwal baru sama dengan jadwal sekarang");
+  }
 
   const { rescheduleBooking } = await import("./reservations");
   const old = { startAt: b.startAt, endAt: b.endAt, simulatorId: b.simulatorId };
   await rescheduleBooking(prisma, b.id, range, simulatorId);
+  if (b.actualStartAt || b.actualEndAt) {
+    // Jam aktual milik jadwal lama; kosongkan (kembali ke jadwal) dan catat di metadata audit di bawah.
+    await prisma.booking.update({ where: { id: b.id }, data: { actualStartAt: null, actualEndAt: null } });
+  }
 
   // Instruktur lama ikut pindah hanya bila jam baru masih sesuai jam kerja/kualifikasinya & tidak bentrok.
   const lostInstructors: string[] = [];
@@ -335,7 +365,7 @@ export async function moveBooking(actor: CurrentUser, bookingId: string, range: 
     const { autoAssignInstructor } = await import("./instructors");
     await autoAssignInstructor(b.id, { actor, exclude: lostInstructors });
   }
-  await audit({ actor, action: "BOOKING_RESCHEDULED", targetType: "Booking", targetId: b.id, metadata: { from: old, to: { ...range, simulatorId: simulatorId ?? b.simulatorId } } });
+  await audit({ actor, action: "BOOKING_RESCHEDULED", targetType: "Booking", targetId: b.id, metadata: { from: old, to: { ...range, simulatorId: simulatorId ?? b.simulatorId }, ...(b.actualStartAt || b.actualEndAt ? { jamAktualDireset: { actualStartAt: b.actualStartAt, actualEndAt: b.actualEndAt } } : {}) } });
   await notify({ userId: b.userId, kind: "booking", link: `/user/bookings/${b.id}`, title: `Jadwal ${b.code} dipindah`, body: `Jadwal baru: ${fmtRange(range.startAt, range.endAt)}` });
   const { offerToWaitlist } = await import("./waitlist");
   await offerToWaitlist(old.simulatorId, old.startAt, old.endAt);

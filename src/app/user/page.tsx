@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { ACTIVE_STATUSES, STATUS_LABEL } from "@/lib/bookings";
 import { Alert, BannerLink, Card, StatusBadge, Stat, WelcomeBanner } from "@/components/ui";
 import { DOC_LABEL, EXPIRY_REMINDER_DAYS } from "@/lib/documents";
-import { dayDiff, fmtRange, fmtShortDate, todayWib, wibDateKey, fmtIdr, fmtDateTime } from "@/lib/time";
+import { actualHours, dayDiff, fmtRange, fmtShortDate, todayWib, wibDateKey, fmtIdr, fmtDateTime } from "@/lib/time";
 
 export const metadata = { title: "Beranda" };
 
@@ -14,9 +14,9 @@ export default async function UserHome() {
     prisma.profile.findUnique({ where: { userId: me.id }, include: { documents: { where: { supersededAt: null } } } }),
     prisma.booking.findMany({ where: { userId: me.id, status: { in: [...ACTIVE_STATUSES] }, endAt: { gte: new Date() } }, include: { simulator: true, program: true }, orderBy: { startAt: "asc" }, take: 5 }),
     prisma.payment.findMany({ where: { booking: { userId: me.id }, status: "UNPAID", expiresAt: { gt: new Date() } }, include: { booking: true }, orderBy: { expiresAt: "asc" } }),
-    prisma.booking.findMany({ where: { userId: me.id, status: "COMPLETED" }, select: { startAt: true, endAt: true } }),
+    prisma.booking.findMany({ where: { userId: me.id, status: "COMPLETED" }, select: { startAt: true, endAt: true, actualStartAt: true, actualEndAt: true } }),
   ]);
-  const simHours = completed.reduce((h, b) => h + (b.endAt.getTime() - b.startAt.getTime()) / 3_600_000, 0);
+  const simHours = completed.reduce((h, b) => h + actualHours(b), 0);
   const expiring = (profile?.documents ?? []).filter((d) => d.expiresAt && dayDiff(todayWib(), wibDateKey(d.expiresAt)) <= Math.max(...EXPIRY_REMINDER_DAYS));
 
   return (

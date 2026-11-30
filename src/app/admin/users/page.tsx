@@ -8,7 +8,7 @@ import type { Prisma, Role } from "@/generated/prisma/client";
 import { createUserAction } from "../actions";
 
 export const metadata = { title: "Pengguna" };
-const ROLES: Role[] = ["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT"];
+const ROLES: Role[] = ["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT", "OPS142"];
 
 export default async function UsersPage({ searchParams }: PageProps<"/admin/users">) {
   await requireRole("ADMIN");

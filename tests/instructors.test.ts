@@ -37,8 +37,8 @@ const assignee = async (bookingId: string) => (await prisma.instructorBlock.find
 
 d("penugasan instruktur otomatis", () => {
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(`TRUNCATE "Reservation","InstructorBlock","InstructorSetting","Booking","Simulator","Notification","AuditLog","Profile","User" RESTART IDENTITY CASCADE`);
-    sim = (await prisma.simulator.create({ data: { code: "B737-FFS", name: "B737 FFS", category: "BOEING", deviceType: "FFS", seatCount: 2 } })).id;
+    await prisma.$executeRawUnsafe(`TRUNCATE "Reservation","InstructorBlock","InstructorSetting","Booking","Simulator","SimulatorUnit","Notification","AuditLog","Profile","User" RESTART IDENTITY CASCADE`);
+    sim = (await prisma.simulator.create({ data: { code: "B737-FFS", name: "B737 FFS", category: "BOEING", deviceType: "FFS", unit: { connectOrCreate: { where: { code: "BOEING-1" }, create: { code: "BOEING-1", name: "Unit BOEING", category: "BOEING" } } } } })).id;
     userId = (await prisma.user.create({ data: { username: "pilot", email: "pilot@test.local", passwordHash: "x" } })).id;
   });
   afterAll(async () => {

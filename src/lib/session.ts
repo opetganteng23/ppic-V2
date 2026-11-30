@@ -48,6 +48,7 @@ export const ROLE_HOME: Record<Role, string> = {
   FINANCE: "/finance",
   INSTRUCTOR: "/instructor",
   REPORT: "/report",
+  OPS142: "/ops",
 };
 
 export const AREA_ROLES: Record<string, Role[]> = {
@@ -56,4 +57,5 @@ export const AREA_ROLES: Record<string, Role[]> = {
   "/finance": ["FINANCE", "ADMIN"],
   "/instructor": ["INSTRUCTOR", "ADMIN"],
   "/report": ["REPORT", "FINANCE", "ADMIN"],
+  "/ops": ["OPS142", "ADMIN"],
 };

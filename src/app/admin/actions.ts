@@ -190,7 +190,7 @@ const staffSchema = z.object({
   fullName: z.string().trim().min(3),
   username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{4,30}$/, "4–30 karakter"),
   email: z.email().trim().toLowerCase(),
-  role: z.enum(["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT"]),
+  role: z.enum(["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT", "OPS142"]),
   password: passwordSchema,
 });
 
@@ -211,7 +211,8 @@ export async function createUserAction(_: ActionState, fd: FormData): Promise<Ac
 export async function updateUserAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const me = await assertRole("ADMIN");
   const id = str(fd, "userId");
-  const role = str(fd, "role") as "USER" | "ADMIN" | "FINANCE" | "INSTRUCTOR" | "REPORT";
+  const role = str(fd, "role") as "USER" | "ADMIN" | "FINANCE" | "INSTRUCTOR" | "REPORT" | "OPS142";
+  if (!["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT", "OPS142"].includes(role)) return fail("Peran tidak valid");
   const isActive = str(fd, "isActive") === "1";
   const companyId = str(fd, "companyId") || null;
   const companyRole = companyId ? ((str(fd, "companyRole") || "MEMBER") as "MANAGER" | "MEMBER") : null;
@@ -285,30 +286,64 @@ export async function addQuotaAction(_: ActionState, fd: FormData): Promise<Acti
 }
 
 // ───────────── Simulator, program, maintenance ─────────────
-export async function saveSimulatorAction(_: ActionState, fd: FormData): Promise<ActionState> {
+/** Unit simulator fisik (mis. 1 Boeing, 1 Airbus). Kursi & jadwal milik unit. */
+export async function saveUnitAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const me = await assertRole("ADMIN");
-  const id = str(fd, "simulatorId");
+  const id = str(fd, "unitId");
   const data = {
     code: str(fd, "code").toUpperCase(),
     name: str(fd, "name"),
     category: str(fd, "category") as "AIRBUS" | "BOEING",
-    deviceType: str(fd, "deviceType") as "FFS" | "FTD",
     seatCount: Math.max(1, Number(str(fd, "seatCount") || 2)),
+    isActive: str(fd, "isActive") !== "0",
+  };
+  if (!data.code || !data.name) return fail("Kode dan nama wajib diisi");
+  try {
+    const before = id ? await prisma.simulatorUnit.findUnique({ where: { id } }) : null;
+    const u = await prisma.$transaction(async (tx) => {
+      const unit = id ? await tx.simulatorUnit.update({ where: { id }, data }) : await tx.simulatorUnit.create({ data });
+      // Mode-mode di unit ini mengikuti pesawat unitnya.
+      await tx.simulator.updateMany({ where: { unitId: unit.id }, data: { category: unit.category } });
+      return unit;
+    });
+    await audit({ actor: me, action: id ? "SIMULATOR_UNIT_UPDATED" : "SIMULATOR_UNIT_CREATED", targetType: "SimulatorUnit", targetId: u.id, metadata: { changed: changes(before, data) } });
+  } catch (e) {
+    if (e instanceof Error && /seat .* exceeds/.test(e.message)) return fail("Jumlah kursi tidak bisa dikurangi karena ada reservasi aktif di kursi tersebut");
+    if (e instanceof Error && "code" in e && (e as { code?: string }).code === "P2002") return fail("Kode unit sudah dipakai");
+    throw e;
+  }
+  revalidatePath("/admin/simulators");
+  return success("Unit disimpan.");
+}
+
+/** Mode booking (FFS/FTD) pada sebuah unit fisik, dengan tarif dry lease-nya sendiri. */
+export async function saveSimulatorAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await assertRole("ADMIN");
+  const id = str(fd, "simulatorId");
+  const unit = await prisma.simulatorUnit.findUnique({ where: { id: str(fd, "unitId") } });
+  if (!unit) return fail("Pilih unit simulator");
+  const data = {
+    code: str(fd, "code").toUpperCase(),
+    name: str(fd, "name"),
+    unitId: unit.id,
+    category: unit.category,
+    deviceType: str(fd, "deviceType") as "FFS" | "FTD",
     dryRatePerHour: Math.max(0, Number(str(fd, "dryRatePerHour") || 0)),
     isActive: str(fd, "isActive") !== "0",
   };
   if (!data.code || !data.name) return fail("Kode dan nama wajib diisi");
   try {
     const before = id ? await prisma.simulator.findUnique({ where: { id } }) : null;
+    if (before && before.unitId !== data.unitId && (await prisma.reservation.count({ where: { simulatorId: id, releasedAt: null, endAt: { gt: new Date() } } })))
+      return fail("Mode ini masih punya jadwal aktif; tidak bisa dipindah ke unit lain");
     const s = id ? await prisma.simulator.update({ where: { id }, data }) : await prisma.simulator.create({ data });
     await audit({ actor: me, action: id ? "SIMULATOR_UPDATED" : "SIMULATOR_CREATED", targetType: "Simulator", targetId: s.id, metadata: { changed: changes(before, data) } });
   } catch (e) {
-    if (e instanceof Error && /seat .* exceeds/.test(e.message)) return fail("Jumlah kursi tidak bisa dikurangi karena ada reservasi aktif di kursi tersebut");
-    if (e instanceof Error && "code" in e && (e as { code?: string }).code === "P2002") return fail("Kode/nama simulator sudah dipakai");
+    if (e instanceof Error && "code" in e && (e as { code?: string }).code === "P2002") return fail("Kode/nama sudah dipakai, atau unit ini sudah punya mode tersebut");
     throw e;
   }
   revalidatePath("/admin/simulators");
-  return success("Simulator disimpan.");
+  return success("Mode simulator disimpan.");
 }
 
 export async function saveProgramAction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -343,13 +378,15 @@ export async function saveProgramAction(_: ActionState, fd: FormData): Promise<A
  */
 export async function addMaintenanceAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const me = await assertRole("ADMIN");
-  const simulatorId = str(fd, "simulatorId");
+  const unitId = str(fd, "unitId");
   const startAt = wibToDate(str(fd, "startDate"), str(fd, "startTime") || "00:00");
   const endAt = wibToDate(str(fd, "endDate"), str(fd, "endTime") || "23:59");
   if (!(endAt > startAt)) return fail("Waktu selesai harus setelah waktu mulai");
-  const sim = await prisma.simulator.findUniqueOrThrow({ where: { id: simulatorId } });
+  // Maintenance mengunci unit fisik, jadi FFS dan FTD sama-sama tertutup.
+  const sim = await prisma.simulator.findFirst({ where: { unitId }, orderBy: { deviceType: "asc" } });
+  if (!sim) return fail("Unit belum punya mode FFS/FTD");
   const clashes = await prisma.reservation.findMany({
-    where: { simulatorId, releasedAt: null, kind: "BOOKING", startAt: { lt: endAt }, endAt: { gt: startAt } },
+    where: { unitId, releasedAt: null, kind: "BOOKING", startAt: { lt: endAt }, endAt: { gt: startAt } },
     include: { booking: { select: { code: true } } },
   });
   let relocated = "";
@@ -357,25 +394,25 @@ export async function addMaintenanceAction(_: ActionState, fd: FormData): Promis
     const codes = [...new Set(clashes.map((c) => c.booking?.code))].join(", ");
     if (fd.get("autoRelocate") !== "on") return fail(`Ada booking aktif di rentang ini: ${codes}. Centang "pindahkan otomatis" agar sistem memindahkan ke jadwal kosong terdekat, atau pindahkan manual dulu.`);
     const ids = [...new Set(clashes.map((c) => c.bookingId).filter((x): x is string => Boolean(x)))];
-    const results = await relocateBookings(me, ids, { simulatorId, startAt, endAt });
+    const results = await relocateBookings(me, ids, { unitId, startAt, endAt });
     const failed = results.filter((r) => !r.ok);
     if (failed.length) return fail(`Sebagian booking tidak bisa dipindah (${failed.map((f) => `${f.code}: ${f.detail}`).join("; ")}). Yang berhasil: ${results.filter((r) => r.ok).map((r) => r.code).join(", ") || "-"}. Maintenance belum dikunci.`);
     relocated = ` Booking dipindah: ${results.map((r) => `${r.code} → ${r.detail}`).join("; ")}.`;
   }
   try {
-    await prisma.$transaction((tx) => holdSeats(tx, { simulatorId, range: { startAt, endAt }, seats: sim.seatCount, kind: "MAINTENANCE", note: str(fd, "note") || "Maintenance" }));
+    await prisma.$transaction((tx) => holdSeats(tx, { simulatorId: sim.id, range: { startAt, endAt }, seats: "ALL", kind: "MAINTENANCE", note: str(fd, "note") || "Maintenance" }));
   } catch (e) {
     return handle(e);
   }
-  await audit({ actor: me, action: "MAINTENANCE_SCHEDULED", targetType: "Simulator", targetId: simulatorId, metadata: { startAt, endAt } });
+  await audit({ actor: me, action: "MAINTENANCE_SCHEDULED", targetType: "SimulatorUnit", targetId: unitId, metadata: { startAt, endAt } });
   revalidatePath("/admin/simulators");
   return success(`Maintenance dijadwalkan; slot di rentang ini terkunci.${relocated}`);
 }
 
-export async function endMaintenanceAction(simulatorId: string, startAt: string) {
+export async function endMaintenanceAction(unitId: string, startAt: string) {
   const me = await assertRole("ADMIN");
-  await prisma.reservation.updateMany({ where: { simulatorId, kind: "MAINTENANCE", startAt: new Date(startAt), releasedAt: null }, data: { releasedAt: new Date(), releaseReason: "MAINTENANCE_ENDED" } });
-  await audit({ actor: me, action: "MAINTENANCE_RELEASED", targetType: "Simulator", targetId: simulatorId });
+  await prisma.reservation.updateMany({ where: { unitId, kind: "MAINTENANCE", startAt: new Date(startAt), releasedAt: null }, data: { releasedAt: new Date(), releaseReason: "MAINTENANCE_ENDED" } });
+  await audit({ actor: me, action: "MAINTENANCE_RELEASED", targetType: "SimulatorUnit", targetId: unitId });
   revalidatePath("/admin/simulators");
 }
 

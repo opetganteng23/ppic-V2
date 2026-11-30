@@ -1,7 +1,7 @@
-import { prisma } from "@/lib/prisma";
 import { PublicHeader } from "@/components/public-header";
 import { PublicFooter } from "@/components/public-footer";
 import { PublicCalendar } from "./calendar";
+import { publicUnits } from "@/lib/availability";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -11,7 +11,7 @@ export const metadata = {
 };
 
 export default async function JadwalPage() {
-  const simulators = await prisma.simulator.findMany({ where: { isActive: true }, orderBy: [{ category: "desc" }, { deviceType: "asc" }, { code: "asc" }], select: { id: true, name: true, category: true, deviceType: true } });
+  const units = await publicUnits();
   return (
     <>
       <PublicHeader />
@@ -19,7 +19,7 @@ export default async function JadwalPage() {
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold-500">Jadwal</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-navy-900">Ketersediaan simulator</h1>
         <p className="mb-8 mt-2 text-slate-600">Angka menunjukkan kursi terisi per sesi. Masuk untuk booking.</p>
-        <PublicCalendar simulators={simulators} />
+        <PublicCalendar units={units} />
       </main>
       <PublicFooter />
     </>

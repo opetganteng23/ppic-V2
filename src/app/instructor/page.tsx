@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { Alert, Badge, Card, Stat, StatusBadge, Table, Td, WelcomeBanner, BannerLink } from "@/components/ui";
 import { ActionForm, Input, SubmitButton } from "@/components/forms";
 import { STATUS_LABEL } from "@/lib/bookings";
-import { fmtRange, fmtShortDate, fmtTime, hoursBetween } from "@/lib/time";
+import { actualHours, fmtRange, fmtShortDate, fmtTime } from "@/lib/time";
 import { weekBounds, wib } from "@/lib/instructor-availability";
 import { acceptAssignmentAction, declineAssignmentAction } from "./actions";
 
@@ -28,13 +28,13 @@ export default async function InstructorHome() {
       orderBy: { startAt: "desc" },
       take: 20,
     }),
-    prisma.instructorBlock.findMany({ where: { instructorId: me.id, kind: "ASSIGNMENT", releasedAt: null, startAt: { gte: monthStart, lt: now }, booking: { status: { in: ["CONFIRMED", "COMPLETED"] } } }, select: { startAt: true, endAt: true } }),
+    prisma.instructorBlock.findMany({ where: { instructorId: me.id, kind: "ASSIGNMENT", releasedAt: null, startAt: { gte: monthStart, lt: now }, booking: { status: { in: ["CONFIRMED", "COMPLETED"] } } }, select: { startAt: true, endAt: true, booking: { select: { startAt: true, endAt: true, actualStartAt: true, actualEndAt: true } } } }),
     prisma.instructorSetting.findUnique({ where: { userId: me.id } }),
   ]);
   const teaching = upcoming.filter((b) => b.kind === "ASSIGNMENT" && b.booking && (ACTIVE as readonly string[]).includes(b.booking.status));
   const thisWeek = teaching.filter((b) => b.startAt < week.end).length;
   const next = teaching[0];
-  const monthHours = monthBlocks.reduce((s, b) => s + hoursBetween(b.startAt, b.endAt), 0);
+  const monthHours = monthBlocks.reduce((s, b) => s + actualHours(b.booking ?? b), 0);
   const who = (b: (typeof upcoming)[number]) => b.booking?.pilotName ?? b.booking?.user.profile?.fullName ?? "-";
 
   return (

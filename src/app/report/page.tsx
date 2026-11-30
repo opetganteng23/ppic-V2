@@ -120,7 +120,7 @@ function Summary({ r }: { r: Report }) {
         <Stat label="Piutang berjalan" value={fmtIdr(k.outstanding)} hint={`${r.receivables.length} tagihan`} />
         <Stat label="Refund dibayar" value={fmtIdr(k.refundPaid)} hint={k.refundPending ? `${fmtIdr(k.refundPending)} masih diproses` : undefined} />
         <Stat label="Sesi terkonfirmasi/selesai" value={k.sessions} hint={<Delta v={k.change.sessions} />} />
-        <Stat label="Jam simulator terpakai" value={`${h1(k.simHours)} jam`} hint={<Delta v={k.change.simHours} />} />
+        <Stat label="Jam simulator terpakai (aktual)" value={`${h1(k.simHours)} jam`} hint={<>{k.guestHours > 0 && <span className="mr-1">+ tamu {h1(k.guestHours)} jam ·</span>}<Delta v={k.change.simHours} /></>} />
         <Stat label="Utilisasi rata-rata" value={`${h1(k.utilization)}%`} hint="dari 8 jam operasional/hari/unit" />
         <Stat label="Batal / kedaluwarsa / ditolak" value={`${k.cancellations} / ${k.expiredBookings} / ${k.rejected}`} />
       </div>
@@ -262,12 +262,12 @@ function Simulators({ r }: { r: Report }) {
   return (
     <div className="space-y-6">
       <Card title="Utilisasi per unit simulator">
-        <Table head={["Simulator", "Sesi", "Jam terpakai / kapasitas", "Downtime", "Utilisasi", "Utilisasi jam tersedia", "Nilai"]} empty="Tidak ada simulator">
+        <Table head={["Simulator", "Sesi", "Jam terpakai / kapasitas", "Tamu", "Downtime", "Utilisasi", "Utilisasi jam tersedia", "Nilai"]} empty="Tidak ada simulator">
           {r.simulators.map((s) => (
-            <tr key={s.id}><Td>{s.name}</Td><Td>{s.sessions}</Td><Td>{h1(s.used)} / {s.capacity}</Td><Td>{h1(s.downtime)} jam</Td><Td className="w-40"><Meter pct={s.utilization} /></Td><Td>{h1(s.availableUtil)}%</Td><Td>{fmtIdr(s.value)}</Td></tr>
+            <tr key={s.id}><Td>{s.name}</Td><Td>{s.sessions}</Td><Td>{h1(s.used)} / {s.capacity}</Td><Td>{h1(s.guest)} jam</Td><Td>{h1(s.downtime)} jam</Td><Td className="w-40"><Meter pct={s.utilization} /></Td><Td>{h1(s.availableUtil)}%</Td><Td>{fmtIdr(s.value)}</Td></tr>
           ))}
         </Table>
-        <p className="mt-2 text-xs text-slate-500">Kapasitas = jumlah hari × 8 jam operasional. &quot;Utilisasi jam tersedia&quot; tidak menghitung jam maintenance.</p>
+        <p className="mt-2 text-xs text-slate-500">Jam = jam aktual di perangkat (termasuk pemakaian tamu). Kapasitas = jumlah hari × 8 jam operasional. &quot;Utilisasi jam tersedia&quot; tidak menghitung jam maintenance.</p>
       </Card>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Per sesi"><HBar rows={r.bySession.map((s) => ({ label: s.label, value: s.sessions, display: `${s.sessions} sesi` }))} /></Card>

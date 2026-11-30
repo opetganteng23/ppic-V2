@@ -9,12 +9,24 @@ import { SEAT_TONE, SeatDots, seatState } from "@/app/jadwal/calendar";
 type Sim = { id: string; name: string; category: "AIRBUS" | "BOEING"; deviceType: "FFS" | "FTD"; seatCount: number; dryRatePerHour: number };
 type Program = { id: string; name: string; category: "AIRBUS" | "BOEING"; deviceType: "FFS" | "FTD"; price: number; description: string | null };
 type Session = "MORNING" | "AFTERNOON" | "FULL_DAY";
-type Day = { date: string; sessions: { session: "MORNING" | "AFTERNOON"; free: number; total: number; maintenance: boolean }[] };
+type Day = {
+  date: string;
+  sessions: { session: "MORNING" | "AFTERNOON"; free: number; total: number; taken: number; maintenance: boolean; mode: "FFS" | "FTD" | null; dry: boolean; open: "WET" | "DRY" | null; guest: boolean }[];
+  /** Jam yang dibuka petugas 142 untuk dry lease dan masih kosong. */
+  dryFree: { from: string; to: string }[];
+};
 type Suggestion = { simulatorId: string; simulatorName: string; deviceType: string; date: string; session: Session; sessionLabel: string; free: number; instructor: { id: string; name: string } | null; kind: string; reason: string };
 type Assist = { key: string; reason: string; suggestions: Suggestion[] };
 type AutoMove = { fromLabel: string; reason: string; to: Suggestion; others: Suggestion[] };
 
 const SESSION_LABEL: Record<Session, string> = { MORNING: "Pagi 07:30–11:30", AFTERNOON: "Siang 11:45–15:45", FULL_DAY: "Satu hari 07:30–15:45" };
+/** Alasan sesi yang diminta tidak bisa dipakai, dalam kalimat. */
+function reasonText(r: { reason: string; busyMode?: string | null }) {
+  if (r.reason === "MAINTENANCE") return "sedang maintenance";
+  if (r.reason === "CLOSED") return "belum dibuka untuk booking";
+  if (r.reason === "OTHER_MODE") return `sedang dipakai ${r.busyMode ?? "mode lain"} (FFS & FTD satu unit)`;
+  return "sudah penuh";
+}
 const idr = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 const dayLabel = (k: string) => new Date(k + "T00:00:00Z").toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -99,10 +111,10 @@ export function BookingForm(props: {
         if (!alive || !j.ok) return;
         const list: Suggestion[] = j.suggestions;
         if (list.length) {
-          setMoved({ fromLabel, reason: j.requested.reason, to: list[0], others: list.slice(1) });
+          setMoved({ fromLabel, reason: reasonText(j.requested), to: list[0], others: list.slice(1) });
           pick(list[0]);
         } else {
-          setAssist({ key: `${sim.id}|${date}|${session}|${people}`, reason: j.requested.reason, suggestions: [] });
+          setAssist({ key: `${sim.id}|${date}|${session}|${people}`, reason: reasonText(j.requested), suggestions: [] });
         }
       });
     return () => {
@@ -169,7 +181,7 @@ export function BookingForm(props: {
           {lease === "WET" && sim && (
             <div className="mb-4">
               <div className="mb-2 flex items-center justify-between text-sm">
-                <span className="text-slate-500">Klik sesi. Angka = kursi terisi (0/2 tersedia, 1/2 sisa satu kursi, 2/2 penuh)</span>
+                <span className="text-slate-500">Klik sesi. Angka = kursi unit {aircraft === "BOEING" ? "Boeing" : "Airbus"} yang terisi (0/2 tersedia, 1/2 sisa satu kursi, 2/2 penuh). FFS &amp; FTD memakai unit yang sama.</span>
                 <span className="flex gap-2">
                   <button type="button" className="rounded border px-2 py-0.5 disabled:opacity-40" disabled={from <= props.minDate} onClick={() => setFrom(shift(from, -14) < props.minDate ? props.minDate : shift(from, -14))}>
                     ‹
@@ -186,7 +198,7 @@ export function BookingForm(props: {
                     {d?.sessions.map((s) => {
                       const ok = s.free >= people && !s.maintenance;
                       const active = date === d.date && session === s.session;
-                      const st = seatState(s);
+                      const st = seatState(s, sim.deviceType);
                       return (
                         <button
                           type="button"
@@ -209,7 +221,7 @@ export function BookingForm(props: {
                           </span>
                           <span className="mt-1 flex items-center justify-between gap-1">
                             <span className="truncate opacity-80">{st.text}</span>
-                            {st.tone !== "maint" && <SeatDots taken={st.taken} total={s.total} tone={st.tone} />}
+                            {st.tone !== "maint" && st.tone !== "closed" && st.tone !== "dry" && <SeatDots taken={st.taken} total={s.total} tone={st.tone} />}
                           </span>
                         </button>
                       );
@@ -217,6 +229,33 @@ export function BookingForm(props: {
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+          {lease === "DRY" && sim && (
+            <div className="mb-4">
+              <div className="mb-2 flex items-center justify-between text-sm">
+                <span className="text-slate-500">Jam yang dibuka untuk dry lease dan masih kosong (WIB). Klik untuk memakai rentang tersebut, lalu sesuaikan jam mulai/selesai di dalamnya.</span>
+                <span className="flex gap-2">
+                  <button type="button" className="rounded border px-2 py-0.5 disabled:opacity-40" disabled={from <= props.minDate} onClick={() => setFrom(shift(from, -14) < props.minDate ? props.minDate : shift(from, -14))}>‹</button>
+                  <button type="button" className="rounded border px-2 py-0.5" onClick={() => setFrom(shift(from, 14))}>›</button>
+                </span>
+              </div>
+              {days && !days.some((d) => d.dryFree.length) ? (
+                <p className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-3 text-sm text-slate-500">Belum ada jam dry lease yang dibuka pada 14 hari ini. Coba geser ke periode berikutnya atau hubungi operator.</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7">
+                  {(days ?? []).filter((d) => d.dryFree.length).map((d) => (
+                    <div key={d.date} className={cn("rounded-2xl border bg-white p-2 text-xs", date === d.date ? "border-brand-500 ring-2 ring-brand-600/20" : "border-slate-200")}>
+                      <div className="mb-1 font-medium">{dayLabel(d.date)}</div>
+                      {d.dryFree.map((w) => (
+                        <button key={w.from} type="button" onClick={() => { setDate(d.date); setStartTime(w.from); setEndTime(w.to === "24:00" ? "23:30" : w.to); }} className={cn("mb-1.5 block w-full rounded-xl border px-2 py-1.5 text-left text-[11px] font-semibold transition", SEAT_TONE.dry)}>
+                          {w.from}–{w.to}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-3">
@@ -246,12 +285,12 @@ export function BookingForm(props: {
           </div>
           {full && (
             <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-              {assistNow ? `${assistNow.reason === "MAINTENANCE" ? "Simulator sedang maintenance di sesi ini" : "Sesi ini sudah penuh"} dan belum ada jadwal kosong dalam 3 minggu ke depan. Silakan masuk waitlist.` : "Sesi ini penuh, mencari jadwal kosong terdekat…"}
+              {assistNow ? `Sesi ini ${assistNow.reason} dan belum ada jadwal kosong dalam 3 minggu ke depan. Silakan masuk waitlist.` : "Sesi ini penuh, mencari jadwal kosong terdekat…"}
             </div>
           )}
           {!full && moved && moved.to.date === date && moved.to.session === session && moved.to.simulatorId === sim?.id && (
             <div className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900 dark:bg-brand-950 dark:text-brand-200">
-              {moved.fromLabel} {moved.reason === "MAINTENANCE" ? "sedang maintenance" : "sudah penuh"}, jadi jadwal otomatis dipindah ke slot kosong terdekat:{" "}
+              {moved.fromLabel} {moved.reason}, jadi jadwal otomatis dipindah ke slot kosong terdekat di {moved.to.simulatorName}:{" "}
               <b>{dayLabel(moved.to.date)}, {SESSION_LABEL[moved.to.session]}</b>
               {moved.to.instructor ? ` dengan instruktur ${moved.to.instructor.name}` : ""}. Pilihan lain ada di samping.
             </div>
@@ -263,7 +302,7 @@ export function BookingForm(props: {
             {lease === "WET" ? (
               <Field label="Jumlah orang" name="personCount">
                 <select name="personCount" className={inputCls} value={people} onChange={(e) => setPeople(Number(e.target.value))}>
-                  {Array.from({ length: sim?.seatCount ?? 2 }, (_, i) => i + 1).map((n) => (
+                  {Array.from({ length: Math.min(sim?.seatCount ?? 2, 2) }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
                       {n} orang
                     </option>

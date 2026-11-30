@@ -13,6 +13,13 @@ const OFFER_HOURS = 12;
  */
 export async function offerToWaitlist(simulatorId: string, startAt: Date, endAt: Date) {
   await expireOffers();
+  // FFS & FTD satu unit fisik: slot yang dilepas mode mana pun bisa ditawarkan ke antrean kedua mode.
+  const sim = await prisma.simulator.findUniqueOrThrow({ where: { id: simulatorId }, select: { unitId: true } });
+  const modes = await prisma.simulator.findMany({ where: { unitId: sim.unitId }, select: { id: true } });
+  for (const m of modes) await offerForMode(m.id, startAt, endAt);
+}
+
+async function offerForMode(simulatorId: string, startAt: Date, endAt: Date) {
   const free = await freeSeats(prisma, simulatorId, { startAt, endAt });
   if (!free.length) return;
   const candidates = await prisma.waitlistEntry.findMany({

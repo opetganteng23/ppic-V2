@@ -28,6 +28,8 @@ enum Role {
   FINANCE
   INSTRUCTOR
   REPORT
+  /// Petugas 142: penjadwalan & operasional simulator (tanpa akses keuangan).
+  OPS142
 }
 
 enum RegistrationType {
@@ -87,6 +89,7 @@ enum BookingStatus {
 enum ReservationKind {
   BOOKING
   MAINTENANCE // downtime simulator, mengunci semua kursi
+  GUEST_USE // pemakaian tamu/maskapai tanpa booking (dicatat petugas 142), mengunci semua kursi
 }
 
 enum ReleaseReason {
@@ -95,6 +98,7 @@ enum ReleaseReason {
   EXPIRED
   REJECTED
   MAINTENANCE_ENDED
+  GUEST_CANCELLED
 }
 
 enum InstructorBlockKind {
@@ -225,6 +229,8 @@ model User {
   waitlist          WaitlistEntry[]
   refundsHandled    Refund[]           @relation("RefundProcessor")
   chatMessages      ChatMessage[]
+  openingsCreated   ScheduleOpening[]  @relation("OpeningCreatedBy")
+  guestUsesCreated  GuestUse[]         @relation("GuestUseCreatedBy")
 }
 
 model Profile {
@@ -297,49 +303,138 @@ model OtpCode {
 
 // ─────────────────────── Simulator & jadwal ───────────────────────
 
+/// Unit simulator FISIK (PPI Curug: 1 Boeing, 1 Airbus). Kursi & jadwal milik unit,
+/// bukan milik mode — FFS dan FTD hanyalah MODE booking pada unit yang sama.
+model SimulatorUnit {
+  id        String            @id @default(cuid())
+  code      String            @unique // mis. "B737-1"
+  name      String
+  category  SimulatorCategory
+  /// Jumlah kursi peserta per sesi (wet lease maks 2 orang per sesi).
+  seatCount Int               @default(2)
+  isActive  Boolean           @default(true)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  modes        Simulator[]
+  reservations Reservation[]
+  openings     ScheduleOpening[]
+  guestUses    GuestUse[]
+}
+
+/// Satu MODE booking (FFS atau FTD) pada sebuah unit fisik. Tarif dry & program
+/// wet melekat ke mode; kursi & ketersediaan melekat ke unit (SimulatorUnit).
 model Simulator {
   id             String            @id @default(cuid())
-  code           String            @unique // mis. "A320-FFS-1"
+  code           String            @unique // mis. "B737-FFS"
   name           String
+  unitId         String
+  /// Selalu sama dengan unit.category (disalin agar filter katalog tetap sederhana).
   category       SimulatorCategory
   deviceType     DeviceType
-  /// Jumlah kursi peserta per sesi (pengganti maxParticipants lama).
-  seatCount      Int               @default(2)
-  /// Tarif dry lease per jam (IDR) untuk simulator ini.
+  /// Tarif dry lease per jam (IDR) untuk mode ini.
   dryRatePerHour Int               @default(0)
   isActive       Boolean           @default(true)
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
+  unit         SimulatorUnit @relation(fields: [unitId], references: [id])
   bookings     Booking[]
   reservations Reservation[]
+  guestUses    GuestUse[]
 
   @@unique([category, name])
+  @@unique([unitId, deviceType])
   @@index([category, deviceType])
 }
 
-/// Satu baris = satu kursi simulator yang dipegang pada rentang [startAt, endAt).
+/// Satu baris = satu kursi UNIT simulator yang dipegang pada rentang [startAt, endAt).
 /// Booking 2 orang / DRY lease / maintenance = beberapa baris (satu per kursi).
-/// Exclusion constraint "Reservation_no_overlap" (SQL manual) menolak overlap
-/// untuk (simulatorId, seat) selama releasedAt IS NULL.
+/// Constraint manual (SQL), aktif selama releasedAt IS NULL:
+///  - "Reservation_no_overlap": satu kursi unit tidak bisa dipakai dua kali (unitId, seat).
+///  - "Reservation_one_mode": satu unit hanya satu mode (FFS/FTD) pada waktu yang sama.
+/// unitId & mode diisi ulang oleh trigger dari Simulator, jadi tidak bisa tidak konsisten.
 model Reservation {
   id            String          @id @default(cuid())
   simulatorId   String
+  unitId        String
+  /// Mode yang memakai unit (FFS/FTD). NULL untuk maintenance (mengunci semua kursi).
+  mode          DeviceType?
   seat          Int
   startAt       DateTime
   endAt         DateTime
   kind          ReservationKind @default(BOOKING)
   bookingId     String?
+  /// Diisi untuk kind GUEST_USE (pemakaian tamu/maskapai).
+  guestUseId    String?
   note          String?
   releasedAt    DateTime?
   releaseReason ReleaseReason?
   createdAt     DateTime        @default(now())
 
-  simulator Simulator @relation(fields: [simulatorId], references: [id])
-  booking   Booking?  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  simulator Simulator     @relation(fields: [simulatorId], references: [id])
+  unit      SimulatorUnit @relation(fields: [unitId], references: [id])
+  booking   Booking?      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  guestUse  GuestUse?     @relation(fields: [guestUseId], references: [id], onDelete: Cascade)
 
   @@index([simulatorId, startAt, endAt])
+  @@index([unitId, startAt, endAt])
   @@index([bookingId])
+  @@index([guestUseId])
+}
+
+/// Slot yang DIBUKA petugas 142 (atau admin) untuk dibooking pengguna. Jadwal kosong secara default:
+/// tanpa pembukaan, pengguna tidak bisa booking dan slot tidak tampil di kalender publik.
+/// WET = per sesi (pagi/siang), DRY = rentang jam bebas. Exclusion constraint
+/// "ScheduleOpening_no_overlap" menolak dua pembukaan aktif yang overlap di unit yang sama,
+/// jadi satu rentang waktu hanya dibuka untuk satu jenis (wet ATAU dry).
+model ScheduleOpening {
+  id          String        @id @default(cuid())
+  unitId      String
+  leaseType   LeaseType
+  startAt     DateTime
+  endAt       DateTime
+  note        String?
+  createdById String?
+  createdAt   DateTime      @default(now())
+  /// Ditutup kembali (booking yang sudah ada tetap berlaku; hanya booking baru yang dicegah).
+  closedAt    DateTime?
+  closedById  String?
+
+  unit      SimulatorUnit @relation(fields: [unitId], references: [id])
+  createdBy User?         @relation("OpeningCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([unitId, startAt, endAt])
+}
+
+/// Pemakaian simulator oleh tamu/maskapai/kunjungan tanpa akun & tanpa pembayaran (dicatat petugas 142).
+/// Memegang seluruh kursi unit lewat Reservation kind GUEST_USE, jadi tidak bisa menimpa booking.
+/// Alasan hanya terlihat oleh 142 & admin; di kalender publik tampil netral "Terpakai".
+model GuestUse {
+  id            String    @id @default(cuid())
+  unitId        String
+  /// Mode yang dipakai (FFS/FTD) — untuk laporan.
+  simulatorId   String
+  guestName     String // nama tamu / maskapai / instansi
+  purpose       String // tujuan kunjungan / pemakaian
+  note          String?
+  startAt       DateTime
+  endAt         DateTime
+  /// Jam aktual di perangkat (null = sama dengan jadwal).
+  actualStartAt DateTime?
+  actualEndAt   DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  cancelledAt   DateTime?
+  cancelReason  String?
+
+  unit         SimulatorUnit @relation(fields: [unitId], references: [id])
+  simulator    Simulator     @relation(fields: [simulatorId], references: [id])
+  createdBy    User?         @relation("GuestUseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reservations Reservation[]
+
+  @@index([unitId, startAt])
 }
 
 /// Jadwal instruktur. Exclusion constraint "InstructorBlock_no_overlap"
@@ -379,6 +474,10 @@ model Booking {
   pilotName      String?
   startAt        DateTime
   endAt          DateTime
+  /// Jam aktual di perangkat (diisi instruktur/142, bisa diubah kapan saja, tercatat di audit log).
+  /// null = sama dengan jadwal. Laporan jam simulator & flight hours memakai jam aktual.
+  actualStartAt  DateTime?
+  actualEndAt    DateTime?
   status         BookingStatus @default(DRAFT)
   priceAmount    Int? // IDR total setelah diskon, dihitung saat submit
   discountCode   String?

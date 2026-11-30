@@ -5,16 +5,46 @@ Stack: Next.js 16 (App Router) · TypeScript · Tailwind 4 · Prisma 7 · Postgr
 
 ## Prinsip penjadwalan
 
-Tidak ada "status slot" yang disimpan. Kursi simulator dianggap terisi hanya bila ada
+PPI Curug punya 2 unit simulator fisik (`SimulatorUnit`: 1 Boeing, 1 Airbus). FFS dan FTD
+adalah **mode** booking (`Simulator`) pada unit yang sama, dengan tarif dry lease & program sendiri,
+tetapi kursi dan jadwalnya milik unit.
+
+Tidak ada "status slot" yang disimpan. Kursi unit dianggap terisi hanya bila ada
 baris `Reservation` aktif (`releasedAt IS NULL`) yang overlap. Database menolak
 bentrok lewat exclusion constraint (`btree_gist`):
 
-- `Reservation_no_overlap` — satu kursi simulator tidak bisa dipegang dua reservasi aktif yang overlap.
+- `Reservation_no_overlap` — satu kursi unit tidak bisa dipegang dua reservasi aktif yang overlap (FFS & FTD berbagi kursi).
+- `Reservation_one_mode` — satu unit hanya satu mode pada waktu yang sama: sesi yang terisi FFS otomatis penuh untuk FTD, dan sebaliknya.
+  `unitId` & `mode` di `Reservation` diisi trigger dari `Simulator`, jadi tidak bisa tidak konsisten.
+- Wet maksimal 2 orang per sesi 4 jam; dry lease (per jam) dan maintenance memegang semua kursi unit,
+  jadi wet dan dry tidak pernah campur di slot yang sama.
 - `InstructorBlock_no_overlap` — instruktur tidak bisa punya dua jadwal aktif yang overlap.
 
 Pindah jadwal / batal = set `releasedAt` pada reservasi lama dan buat yang baru dalam
 satu transaksi, jadi slot lama langsung tersedia lagi (perbaikan bug slot abu-abu di sistem lama).
 Logikanya ada di `src/lib/reservations.ts`, dibuktikan oleh `tests/reservations.test.ts`.
+
+## Petugas 142 (`/ops`, peran OPS142, admin sebagai cadangan)
+
+Peran penjadwalan & operasional. **Tanpa akses keuangan** (tidak ada harga, pembayaran, invoice).
+
+- **Jadwal kosong secara default.** Slot baru muncul di kalender publik setelah dibuka
+  (`ScheduleOpening`): wet per sesi (pagi/siang), dry per jam (kelipatan 30 menit).
+  Bukaan tidak boleh overlap per unit (`ScheduleOpening_no_overlap`). User hanya bisa booking /
+  pindah jadwal ke slot yang sudah dibuka; staf boleh melewatinya.
+- **Kalender interaktif per unit** (mingguan/harian): klik/seret area kosong untuk
+  "Buka ketersediaan" atau "Catat tamu"; klik booking untuk detail, tugaskan instruktur (cek
+  ketersediaan), edit jam aktual; seret booking untuk menggeser (unit & mode sama). Slot lama
+  langsung tersedia, user hanya diberi notifikasi, semua tercatat di audit log.
+- **Jam aktual** (`actualStartAt/actualEndAt` di Booking & GuestUse): bisa diubah kapan saja oleh
+  instruktur sesi, 142, admin; riwayat di audit log (`ACTUAL_HOURS_UPDATED`). Laporan jam simulator
+  & flight hours memakai jam aktual (fallback ke jadwal bila kosong).
+- **Pemakaian tamu** (`GuestUse` + reservasi `GUEST_USE` yang memegang seluruh unit): alasan wajib,
+  rentang waktu bebas, hanya bila unit kosong (bentrok ditolak dan ditampilkan, tidak menimpa).
+  Publik melihatnya netral sebagai "Terpakai"; di laporan masuk kategori "Tamu".
+- Halaman: `/ops` (kalender), `/ops/instructors` (ketersediaan instruktur), `/ops/guests`,
+  `/ops/report` (+ export Excel `/api/ops/report/xlsx` & PPT `/api/ops/report/pptx`, tanpa data keuangan).
+- Tes: `tests/ops-142.test.ts`.
 
 ## Setup lokal (Windows / macOS / Linux)
 
@@ -64,10 +94,10 @@ npm run dev            # http://localhost:3000
   menu *Chat operator* untuk user, dashboard chat admin/finance berupa kartu per orang (nama, email, perusahaan,
   type rating, jam terbang) dengan badge belum dibaca. Polling ringan, tanpa websocket.
 - **Phase 4 (AI):** chatbot FAQ (Claude API) berbasis FAQ yang diatur admin + katalog & harga live, bisa cek jadwal.
-  Asisten jadwal: bila sesi penuh/maintenance, jadwal otomatis dipindah ke sesi kosong terdekat di jenis
-  simulator yang sama (tidak pernah ganti FFS↔FTD) beserta instruktur yang bebas: di form booking user,
+  Asisten jadwal: bila sesi penuh/dipakai mode lain/maintenance, jadwal otomatis dipindah ke sesi kosong terdekat di
+  unit & mode yang sama (tidak pernah ganti FFS↔FTD, tidak pindah unit) beserta instruktur yang bebas: di form booking user,
   di detail booking admin (tombol "Pindahkan ke sini"), dan saat admin mengunci maintenance.
-- **Publik:** beranda katalog, `/jadwal` (kalender ketersediaan), `/certificates/<kode>` (verifikasi sertifikat).
+- **Publik:** beranda katalog, `/jadwal` (kalender ketersediaan per unit, 0/2 · 1/2 · 2/2), `/certificates/<kode>` (verifikasi sertifikat).
 
 ## Layanan eksternal (isi di Vercel → Settings → Environment Variables)
 

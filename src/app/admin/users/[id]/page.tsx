@@ -60,7 +60,7 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
         <Card title="Pengaturan akun">
           <ActionForm action={updateUserAction}>
             <input type="hidden" name="userId" value={u.id} />
-            <Select name="role" label="Peran" defaultValue={u.role} options={["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT"].map((r) => ({ value: r, label: r }))} />
+            <Select name="role" label="Peran" defaultValue={u.role} options={["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT", "OPS142"].map((r) => ({ value: r, label: r === "OPS142" ? "OPS142 (petugas 142: penjadwalan)" : r }))} />
             <Select name="isActive" label="Status" defaultValue={u.isActive ? "1" : "0"} options={[{ value: "1", label: "Aktif" }, { value: "0", label: "Nonaktif (tidak bisa login)" }]} />
             <Select name="companyId" label="Perusahaan" defaultValue={u.companyId ?? ""} options={[{ value: "", label: "— tidak terhubung —" }, ...companies.map((c) => ({ value: c.id, label: c.name }))]} />
             <Select name="companyRole" label="Peran di perusahaan" defaultValue={u.companyRole ?? "MEMBER"} options={[{ value: "MEMBER", label: "Anggota" }, { value: "MANAGER", label: "Manajer (boleh booking untuk anggota)" }]} />
