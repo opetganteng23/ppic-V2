@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { Card, PageHeader, StatusBadge, Table, Td } from "@/components/ui";
+import { Alert, Card, PageHeader, StatusBadge, Table, Td } from "@/components/ui";
 import { ActionForm, Input, Select, SubmitButton } from "@/components/forms";
 import { fmtDateTime } from "@/lib/time";
 import type { Prisma, Role } from "@/generated/prisma/client";
@@ -33,7 +33,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
             </select>
             <button className="rounded-lg bg-slate-800 px-3 py-1.5 text-white">Filter</button>
           </form>
-          <Table head={["Nama", "Email", "Peran", "Profil", "Login terakhir"]}>
+          {sp.deleted === "1" && <div className="mb-4"><Alert tone="green">Akun berhasil dihapus.</Alert></div>}
+          <Table head={["Nama", "Email", "Peran", "Profil", "Login terakhir", "Aksi"]}>
             {users.map((u) => (
               <tr key={u.id} className={u.isActive ? "" : "opacity-50"}>
                 <Td><Link href={`/admin/users/${u.id}`} className="font-medium text-brand-700 hover:underline">{u.profile?.fullName ?? u.username}</Link><div className="text-xs text-slate-500">@{u.username}{u.company ? ` · ${u.company.name}` : ""}</div></Td>
@@ -41,6 +42,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 <Td>{u.role}</Td>
                 <Td>{u.profile && <StatusBadge status={u.profile.status} />}</Td>
                 <Td>{fmtDateTime(u.lastLoginAt)}</Td>
+                <Td><Link href={`/admin/users/${u.id}`} className="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Kelola</Link></Td>
               </tr>
             ))}
           </Table>

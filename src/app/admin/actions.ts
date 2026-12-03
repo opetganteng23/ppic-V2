@@ -14,6 +14,7 @@ import { holdSeats, InstructorConflictError, SlotConflictError } from "@/lib/res
 import { assignToBooking, unassignFromBooking } from "@/lib/instructors";
 import { DiscountError } from "@/lib/discounts";
 import { hashPassword, passwordSchema } from "@/lib/password";
+import { userHistory } from "@/lib/user-history";
 import { sessionRange, wibToDate, type WetSession } from "@/lib/time";
 import { applySuggestion, relocateBookings } from "@/lib/scheduling-assistant";
 
@@ -218,13 +219,94 @@ export async function updateUserAction(_: ActionState, fd: FormData): Promise<Ac
   const companyRole = companyId ? ((str(fd, "companyRole") || "MEMBER") as "MANAGER" | "MEMBER") : null;
   if (id === me.id && (role !== "ADMIN" || !isActive)) return fail("Anda tidak bisa menurunkan peran atau menonaktifkan akun sendiri");
   const before = await prisma.user.findUniqueOrThrow({ where: { id } });
+  // Instruktur yang masih punya tugas mendatang tidak boleh kehilangan peran/akses sebelum tugasnya dilepas.
+  if (before.role === "INSTRUCTOR" && (role !== "INSTRUCTOR" || !isActive)) {
+    const upcoming = await prisma.instructorBlock.count({ where: { instructorId: id, bookingId: { not: null }, releasedAt: null, endAt: { gt: new Date() } } });
+    if (upcoming > 0) return fail(`Instruktur ini masih punya ${upcoming} penugasan mendatang. Lepas atau ganti instrukturnya di halaman booking terlebih dahulu.`);
+  }
   await prisma.user.update({
     where: { id },
     data: { role, isActive, companyId, companyRole, ...(before.role !== role || before.isActive !== isActive ? { sessionVersion: { increment: 1 } } : {}) },
   });
   await audit({ actor: me, action: "USER_UPDATED", targetType: "User", targetId: id, metadata: { role, isActive, companyId, companyRole } });
   revalidatePath(`/admin/users/${id}`);
+  revalidatePath("/admin/users");
   return success("Pengguna diperbarui.");
+}
+
+const identitySchema = z.object({
+  userId: z.string().min(1),
+  fullName: z.string().trim().min(3, "Nama minimal 3 karakter").max(100),
+  username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{4,30}$/, "4 sampai 30 karakter: huruf kecil, angka, titik, garis bawah"),
+  email: z.email("Email tidak valid").trim().toLowerCase(),
+  phone: z.string().trim().max(30).optional(),
+});
+
+export async function updateUserIdentityAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await assertRole("ADMIN");
+  const parsed = identitySchema.safeParse(formObject(fd));
+  if (!parsed.success) return zodFail(parsed.error);
+  const d = parsed.data;
+  const before = await prisma.user.findUnique({ where: { id: d.userId }, include: { profile: true } });
+  if (!before) return fail("Pengguna tidak ditemukan");
+  const taken = await prisma.user.findFirst({ where: { id: { not: d.userId }, OR: [{ username: d.username }, { email: d.email }] }, select: { username: true } });
+  if (taken) return fail("Akun lain sudah memakai data ini", taken.username === d.username ? { username: ["Username sudah dipakai"] } : { email: ["Email sudah terdaftar"] });
+  const emailChanged = before.email !== d.email;
+  const profile = { fullName: d.fullName, phone: d.phone || null };
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: d.userId },
+      // Ganti email = ganti jalur pemulihan akun, jadi sesi lama dicabut (kecuali akun sendiri).
+      data: { username: d.username, email: d.email, ...(emailChanged && d.userId !== me.id ? { sessionVersion: { increment: 1 } } : {}) },
+    }),
+    prisma.profile.upsert({ where: { userId: d.userId }, update: profile, create: { userId: d.userId, ...profile, status: before.role === "USER" ? "PENDING" : "APPROVED" } }),
+    // Kode OTP yang terkirim ke email lama tidak boleh dipakai lagi.
+    ...(emailChanged ? [prisma.otpCode.deleteMany({ where: { userId: d.userId } })] : []),
+  ]);
+  await audit({
+    actor: me,
+    action: "USER_IDENTITY_UPDATED",
+    targetType: "User",
+    targetId: d.userId,
+    metadata: changes({ username: before.username, email: before.email, fullName: before.profile?.fullName, phone: before.profile?.phone }, { username: d.username, email: d.email, ...profile }),
+  });
+  revalidatePath(`/admin/users/${d.userId}`);
+  revalidatePath("/admin/users");
+  return success("Data pengguna disimpan.");
+}
+
+export async function adminResetPasswordAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await assertRole("ADMIN");
+  const id = str(fd, "userId");
+  if (id === me.id) return fail("Untuk akun sendiri, ganti password lewat menu Akun");
+  const parsed = passwordSchema.safeParse(String(fd.get("password") ?? ""));
+  if (!parsed.success) return fail("Periksa password baru", { password: [parsed.error.issues[0].message] });
+  if (!(await prisma.user.findUnique({ where: { id }, select: { id: true } }))) return fail("Pengguna tidak ditemukan");
+  await prisma.$transaction([
+    prisma.user.update({ where: { id }, data: { passwordHash: await hashPassword(parsed.data), sessionVersion: { increment: 1 } } }),
+    prisma.otpCode.deleteMany({ where: { userId: id } }),
+  ]);
+  await audit({ actor: me, action: "USER_PASSWORD_RESET_BY_ADMIN", targetType: "User", targetId: id });
+  return success("Password diganti dan sesi pengguna dikeluarkan. Sampaikan password baru lewat jalur yang aman.");
+}
+
+/** Hapus permanen hanya untuk akun tanpa riwayat. Akun dengan riwayat cukup dinonaktifkan. */
+export async function deleteUserAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await assertRole("ADMIN");
+  const id = str(fd, "userId");
+  if (id === me.id) return fail("Anda tidak bisa menghapus akun sendiri");
+  const u = await prisma.user.findUnique({ where: { id }, include: { profile: { include: { documents: { select: { storageKey: true } } } } } });
+  if (!u) return fail("Pengguna tidak ditemukan");
+  if (str(fd, "confirmUsername").toLowerCase() !== u.username.toLowerCase()) return fail("Username konfirmasi tidak cocok", { confirmUsername: [`Ketik ${u.username}`] });
+  const history = await userHistory(id);
+  if (history.length) return fail(`Akun tidak bisa dihapus karena punya riwayat: ${history.join(", ")}. Ubah statusnya menjadi Nonaktif.`);
+  await prisma.$transaction([
+    prisma.user.delete({ where: { id } }),
+    prisma.storedFile.deleteMany({ where: { key: { in: u.profile?.documents.map((x) => x.storageKey) ?? [] } } }),
+  ]);
+  await audit({ actor: me, action: "USER_DELETED", targetType: "User", targetId: id, metadata: { username: u.username, email: u.email, role: u.role } });
+  revalidatePath("/admin/users");
+  redirect("/admin/users?deleted=1");
 }
 
 // ───────────── Perusahaan ─────────────

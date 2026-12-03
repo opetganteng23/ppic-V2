@@ -3,17 +3,18 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { Card, DL, PageHeader, StatusBadge, Table, Td } from "@/components/ui";
-import { ActionForm, Select, SubmitButton } from "@/components/forms";
+import { ActionForm, Input, Select, SubmitButton } from "@/components/forms";
 import { DOC_LABEL } from "@/lib/documents";
 import { STATUS_LABEL } from "@/lib/bookings";
 import { fmtDateTime, fmtRange, fmtShortDate } from "@/lib/time";
-import { updateUserAction } from "../../actions";
+import { adminResetPasswordAction, deleteUserAction, updateUserAction, updateUserIdentityAction } from "../../actions";
+import { userHistory } from "@/lib/user-history";
 import { WorkPatternForm } from "@/components/instructor/work-pattern-form";
 
 export const metadata = { title: "Detail pengguna" };
 
 export default async function UserDetail({ params }: PageProps<"/admin/users/[id]">) {
-  await requireRole("ADMIN");
+  const me = await requireRole("ADMIN");
   const { id } = await params;
   const u = await prisma.user.findUnique({ where: { id }, include: { profile: { include: { documents: { orderBy: { createdAt: "desc" } } } }, company: true, bookings: { include: { simulator: true, program: true }, orderBy: { startAt: "desc" }, take: 50 } } });
   if (!u) notFound();
@@ -22,6 +23,8 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
     u.role === "INSTRUCTOR" ? prisma.instructorSetting.findUnique({ where: { userId: u.id } }) : null,
   ]);
   const p = u.profile;
+  const isSelf = u.id === me.id;
+  const history = isSelf ? [] : await userHistory(u.id);
   return (
     <>
       <PageHeader title={p?.fullName ?? u.username} subtitle={`${u.email} · @${u.username}`} actions={p && <StatusBadge status={p.status} />} />
@@ -57,7 +60,17 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
           </Card>
         </div>
         <div className="space-y-6">
-        <Card title="Pengaturan akun">
+        <Card title="Edit data">
+          <ActionForm action={updateUserIdentityAction}>
+            <input type="hidden" name="userId" value={u.id} />
+            <Input name="fullName" label="Nama lengkap" defaultValue={p?.fullName ?? ""} required />
+            <Input name="username" label="Username" defaultValue={u.username} required />
+            <Input name="email" type="email" label="Email" defaultValue={u.email} required />
+            <Input name="phone" label="HP" defaultValue={p?.phone ?? ""} />
+            <SubmitButton>Simpan data</SubmitButton>
+          </ActionForm>
+        </Card>
+        <Card title="Peran dan status">
           <ActionForm action={updateUserAction}>
             <input type="hidden" name="userId" value={u.id} />
             <Select name="role" label="Peran" defaultValue={u.role} options={["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT", "OPS142"].map((r) => ({ value: r, label: r === "OPS142" ? "OPS142 (petugas 142: penjadwalan)" : r }))} />
@@ -69,6 +82,28 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
           </ActionForm>
           {u.company && <p className="mt-3 text-sm"><Link href={`/admin/companies/${u.company.id}`} className="text-brand-700 hover:underline">Buka {u.company.name}</Link></p>}
         </Card>
+        {!isSelf && (
+          <>
+            <Card title="Reset password">
+              <ActionForm action={adminResetPasswordAction} resetOnSuccess>
+                <input type="hidden" name="userId" value={u.id} />
+                <Input name="password" type="password" label="Password baru" autoComplete="new-password" required hint="Min 10 karakter, huruf & angka" />
+                <SubmitButton variant="secondary">Ganti password</SubmitButton>
+              </ActionForm>
+            </Card>
+            <Card title="Hapus akun">
+              {history.length ? (
+                <p className="text-sm text-slate-600 dark:text-slate-300">Tidak bisa dihapus permanen karena punya riwayat: {history.join(", ")}. Gunakan status <b>Nonaktif</b> agar data historis tetap utuh.</p>
+              ) : (
+                <ActionForm action={deleteUserAction} confirm={`Hapus permanen akun ${u.username}? Profil dan dokumennya ikut terhapus dan tidak bisa dikembalikan.`}>
+                  <input type="hidden" name="userId" value={u.id} />
+                  <Input name="confirmUsername" label={`Ketik "${u.username}" untuk konfirmasi`} autoComplete="off" required />
+                  <SubmitButton variant="danger">Hapus akun</SubmitButton>
+                </ActionForm>
+              )}
+            </Card>
+          </>
+        )}
         {u.role === "INSTRUCTOR" && (
           <Card title="Pola kerja instruktur">
             <WorkPatternForm value={pattern} instructorId={u.id} />
