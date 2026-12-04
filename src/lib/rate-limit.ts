@@ -1,5 +1,17 @@
 import "server-only";
 import { prisma } from "./prisma";
+import { clientInfo } from "./request";
+
+/**
+ * Pengecualian sementara untuk QA: IP di QA_BYPASS_IPS tidak dibatasi sampai waktu QA_BYPASS_UNTIL.
+ * Keduanya wajib diisi; tanpa tanggal yang valid pengecualian tidak aktif.
+ * Hanya melewati batas percobaan, tidak memberi hak akses apa pun.
+ */
+export function isQaBypass(ip: string, now = new Date(), env: Record<string, string | undefined> = process.env) {
+  const until = Date.parse(env.QA_BYPASS_UNTIL ?? "");
+  if (!(until > now.getTime())) return false;
+  return (env.QA_BYPASS_IPS ?? "").split(",").map((s) => s.trim()).filter(Boolean).includes(ip);
+}
 
 /**
  * Rate limit fixed-window di Postgres (tanpa layanan tambahan).
@@ -7,6 +19,7 @@ import { prisma } from "./prisma";
  */
 export async function rateLimit(key: string, limit: number, windowSeconds: number): Promise<{ ok: boolean; retryAfter: number }> {
   const now = new Date();
+  if (process.env.QA_BYPASS_IPS && isQaBypass((await clientInfo()).ip, now)) return { ok: true, retryAfter: 0 };
   const rows = await prisma.$queryRaw<{ count: number; windowStart: Date }[]>`
     INSERT INTO "RateLimit" ("key", "windowStart", "count") VALUES (${key}, ${now}, 1)
     ON CONFLICT ("key") DO UPDATE SET
