@@ -6,6 +6,7 @@ import "./globals.css";
 import { ChatWidget } from "@/components/chat-widget";
 import { GlobalBusy } from "@/components/states/global-busy";
 import { ConfirmGuard } from "@/components/states/confirm-guard";
+import { SessionWatch } from "@/components/session-watch";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -47,6 +48,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <ChatWidget />
         <ConfirmGuard />
+        <SessionWatch />
         <GlobalBusy />
       </body>
     </html>

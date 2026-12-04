@@ -9,10 +9,19 @@ import { rateLimit, tooMany } from "@/lib/rate-limit";
 import { clientInfo } from "@/lib/request";
 import { consumeOtp, issueOtp } from "@/lib/otp";
 import { audit } from "@/lib/audit";
-import { ROLE_HOME } from "@/lib/session";
+import { AREA_ROLES, ROLE_HOME } from "@/lib/session";
 import { fail, formObject, success, zodFail, type ActionState } from "@/lib/form";
 
 const safeNext = (n: string | undefined) => (n && n.startsWith("/") && !n.startsWith("//") ? n : null);
+
+/** Tujuan sebelum login hanya diikuti bila peran akun ini boleh membukanya; selain itu ke beranda perannya. */
+function nextFor(role: keyof typeof ROLE_HOME, next: string | undefined) {
+  const n = safeNext(next);
+  if (!n) return null;
+  const path = new URL(n, "http://x").pathname;
+  const area = Object.keys(AREA_ROLES).find((a) => path === a || path.startsWith(a + "/"));
+  return area && !AREA_ROLES[area].includes(role) ? null : n;
+}
 
 const registerSchema = z
   .object({
@@ -92,7 +101,7 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
     await issueOtp(user, "EMAIL_VERIFY");
     redirect("/verify-email");
   }
-  redirect(safeNext(next) ?? ROLE_HOME[user.role]);
+  redirect(nextFor(user.role, next) ?? ROLE_HOME[user.role]);
 }
 
 export async function logoutAction() {
