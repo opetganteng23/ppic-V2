@@ -146,3 +146,9 @@ table td,
 
 /* Area dashboard (ada menu samping): pakai lebar layar, tidak mengecil di tengah. */
 aside ~ div > main { max-width: 110rem; }
+
+/* HP, halaman daftar: tombol Bantuan jadi ikon saja agar tidak menutupi isian. */
+@media (max-width: 639px) {
+  body:has(.auth-wide) div.fixed.bottom-4.right-4 > button { font-size: 0; padding: 0.7rem; }
+  body:has(.auth-wide) div.fixed.bottom-4.right-4 > button::before { content: "💬"; font-size: 1.1rem; line-height: 1; }
+}

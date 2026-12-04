@@ -5,16 +5,16 @@ import { Hero3D } from "@/components/hero-3d";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-full flex-1 lg:grid-cols-[1fr_1.05fr]">
-      <div className="flex flex-col px-4 py-8 sm:px-10">
+    <div className="grid min-h-full flex-1 lg:grid-cols-[1fr_1.05fr] has-[.auth-wide]:lg:grid-cols-[1.25fr_1fr]">
+      <div className="flex min-w-0 flex-col px-3 pb-20 pt-4 sm:px-10 sm:py-6">
         <div className="flex items-center justify-between gap-3">
           <BrandMark />
           <Link href="/" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800">
-            <Icon name="home" className="h-4 w-4" /> Kembali ke beranda
+            <Icon name="home" className="h-4 w-4" /> <span className="hidden sm:inline">Kembali ke beranda</span><span className="sm:hidden">Beranda</span>
           </Link>
         </div>
-        <div className="flex flex-1 items-center justify-center py-10">
-          <div className="animate-fade-up w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_10px_40px_-12px_rgb(15_35_80/0.18)] sm:p-8">{children}</div>
+        <div className="flex flex-1 items-center justify-center py-4 sm:py-6">
+          <div className="animate-fade-up w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-4 has-[.auth-wide]:max-w-2xl shadow-[0_10px_40px_-12px_rgb(15_35_80/0.18)] sm:p-8">{children}</div>
         </div>
         <p className="text-center text-xs text-slate-400">© {new Date().getFullYear()} Politeknik Penerbangan Indonesia Curug</p>
       </div>

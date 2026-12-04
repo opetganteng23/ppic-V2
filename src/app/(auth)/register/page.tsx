@@ -5,13 +5,11 @@ export const metadata = { title: "Daftar", description: "Buat akun perorangan at
 
 export default function RegisterPage() {
   return (
-    <>
-      <h1 className="mb-1 text-2xl font-semibold tracking-tight text-navy-900">Daftar akun</h1>
-      <p className="mb-5 text-sm text-slate-500">Untuk pilot perorangan maupun perwakilan perusahaan/maskapai.</p>
+    // auth-wide: kartu di layout melebar agar form bisa dua kolom
+    <div className="auth-wide">
+      <h1 className="text-xl font-semibold tracking-tight text-navy-900 sm:text-2xl">Daftar akun</h1>
+      <p className="mb-4 mt-0.5 text-sm text-slate-500">Sudah punya akun? <Link href="/login" className="font-medium text-brand-700 hover:underline">Masuk</Link></p>
       <RegisterForm />
-      <p className="mt-5 text-center text-sm">
-        Sudah punya akun? <Link href="/login" className="text-brand-700 hover:underline">Masuk</Link>
-      </p>
-    </>
+    </div>
   );
 }
