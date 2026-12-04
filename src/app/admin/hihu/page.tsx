@@ -56,7 +56,7 @@ export default async function FullLogsPage({ searchParams }: PageProps<"/admin/h
         title="Log lengkap"
         actions={
           <>
-            <Link href="/admin/hihu/ip" className="text-sm text-brand-700 hover:underline">Log IP</Link>
+            <Link href="/admin/hihu/ip" className="text-sm text-brand-700 hover:underline">Log IP & blokir</Link>
             {open && <a href={`/api/reports/export?type=audit${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}`} className="text-sm text-brand-700 hover:underline">Ekspor CSV</a>}
           </>
         }

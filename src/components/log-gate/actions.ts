@@ -7,6 +7,7 @@ import { fail, type ActionState } from "@/lib/form";
 import * as gate from "@/lib/log-gate";
 import { layoutEmail, sendMail } from "@/lib/mailer";
 import { rateLimit, tooMany } from "@/lib/rate-limit";
+import { prisma } from "@/lib/prisma";
 
 async function assertSuperAdmin() {
   const me = await assertRole("ADMIN");
@@ -74,6 +75,18 @@ export async function saveLogKeysAction(_: ActionState, fd: FormData): Promise<A
   await audit({ actor: me, action: "LOG_KEYS_CHANGED" });
   revalidatePath("/admin/hihu", "layout");
   return { ok: true, message: "16 kunci tersimpan. Pastikan sudah Anda catat; kunci tidak bisa ditampilkan lagi." };
+}
+
+export async function unblockAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await assertSuperAdmin();
+  if (!(await gate.isUnlocked(me.id))) return fail("Sesi terbuka sudah habis. Verifikasi ulang.");
+  const key = String(fd.get("key") ?? "");
+  // Blokir halaman log sendiri (loggate:) tidak bisa dibuka dari sini.
+  if (!/^(login|register|otp|pwreset|chpw|chat):/.test(key)) return fail("Jenis blokir tidak dikenal.");
+  const { count } = await prisma.rateLimit.deleteMany({ where: { key } });
+  if (count) await audit({ actor: me, action: "RATE_LIMIT_UNBLOCKED", metadata: { key } });
+  revalidatePath("/admin/hihu", "layout");
+  return { ok: true, message: "Blokir dibuka." };
 }
 
 export async function lockLogsAction() {

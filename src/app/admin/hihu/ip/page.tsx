@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { isQaBypass } from "@/lib/rate-limit";
 import { fmtDateTime } from "@/lib/time";
+import { BlockedList } from "@/components/log-gate/blocked";
 import { LogGatePanel } from "@/components/log-gate/panel";
 import { isSuperAdmin, isUnlocked } from "@/lib/log-gate";
 import { pageParams, Pager, ScrollTable } from "@/components/log-gate/table";
@@ -50,9 +51,10 @@ export default async function IpLogPage({ searchParams }: PageProps<"/admin/hihu
 
   return (
     <>
-      <PageHeader title="Log IP" subtitle="Percobaan per alamat IP dan aktivitas terbaru." actions={<Link href="/admin/hihu" className="text-sm text-brand-700 hover:underline">Kembali ke log lengkap</Link>} />
+      <PageHeader title="Log IP & blokir" subtitle="Percobaan per alamat IP dan aktivitas terbaru." actions={<Link href="/admin/hihu" className="text-sm text-brand-700 hover:underline">Kembali ke log lengkap</Link>} />
       <LogGatePanel userId={me.id} email={me.email} />
       <div className="space-y-6">
+        <BlockedList />
         <Card title="Batas percobaan">
           <ScrollTable head={["IP", "Aksi", "Percobaan", "Mulai", "Status"]} empty={attempts.length === 0}>
             {attempts.map((a) => (
