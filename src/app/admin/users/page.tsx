@@ -8,6 +8,8 @@ import { fmtDateTime } from "@/lib/time";
 import type { Prisma, Role } from "@/generated/prisma/client";
 import { createUserAction } from "../actions";
 
+import { ModalButton } from "@/components/modal";
+
 export const metadata = { title: "Pengguna" };
 const ROLES: Role[] = ["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT", "OPS142"];
 
@@ -43,10 +45,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
     <>
       <PageHeader title="Pengguna" />
       <div className="space-y-4">
-        <details className="group">
-          <summary className="inline-flex cursor-pointer list-none rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">+ Buat akun</summary>
-          <div className="mt-3 max-w-2xl">
-            <Card title="Buat akun (staf / pengguna)">
+        <ModalButton label="+ Buat akun" title="Buat akun (staf / pengguna)">
           <ActionForm action={createUserAction} resetOnSuccess>
             <Input name="fullName" label="Nama lengkap" required />
             <Input name="username" label="Username" required />
@@ -56,9 +55,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
             <SubmitButton>Buat akun</SubmitButton>
           </ActionForm>
         
-            </Card>
-          </div>
-        </details>
+            
+        </ModalButton>
         <Card>
           <FilterBar
             base="/admin/users"

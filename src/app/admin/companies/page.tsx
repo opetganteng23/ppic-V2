@@ -9,6 +9,8 @@ import { saveCompanyAction } from "../actions";
 
 import { FilterBar, oneOf, pageParams, Pager, ScrollTable } from "@/components/filters";
 
+import { ModalButton } from "@/components/modal";
+
 export const metadata = { title: "Perusahaan" };
 
 export default async function CompaniesPage({ searchParams }: PageProps<"/admin/companies">) {
@@ -32,10 +34,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/admin/
     <>
       <PageHeader title="Perusahaan / maskapai" subtitle="Verifikasi dokumen perusahaan, syarat bayar (di depan / invoice bertermin), harga kontrak, dan kuota jam." />
       <div className="space-y-4">
-        <details className="group">
-          <summary className="inline-flex cursor-pointer list-none rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">+ Tambah perusahaan</summary>
-          <div className="mt-3 max-w-2xl">
-            <Card title="Tambah perusahaan">
+        <ModalButton label="+ Tambah perusahaan" title="Tambah perusahaan">
           <ActionForm action={saveCompanyAction} resetOnSuccess>
             <Input name="name" label="Nama" required />
             <Select name="kind" label="Jenis pelanggan" defaultValue="AIRLINE" options={[{ value: "AIRLINE", label: "Maskapai" }, { value: "ATO", label: "Sekolah penerbangan / ATO" }, { value: "OTHER", label: "Perusahaan lain" }]} />
@@ -45,9 +44,8 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/admin/
             <SubmitButton>Simpan</SubmitButton>
           </ActionForm>
         
-            </Card>
-          </div>
-        </details>
+            
+        </ModalButton>
         <Card className="min-w-0">
           <FilterBar
             base="/admin/companies"

@@ -46,7 +46,7 @@ async function run(fn: () => Promise<string | { message: string; data?: unknown 
 export async function loadCalendarAction(unitId: string, from: string, days: number) {
   await assertRole(...SCHEDULERS);
   const f = dateKey.parse(from);
-  return loadOpsCalendar(z.string().min(1).parse(unitId), f, z.number().int().min(1).max(14).parse(days));
+  return loadOpsCalendar(z.string().min(1).parse(unitId), f, z.number().int().min(1).max(62).parse(days));
 }
 
 // ───────────── Ketersediaan ─────────────

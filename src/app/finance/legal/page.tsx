@@ -7,6 +7,8 @@ import { issueLegalAction } from "../actions";
 
 import { dateRange, dayKey, FilterBar, oneOf, pageParams, Pager, ScrollTable } from "@/components/filters";
 
+import { ModalButton } from "@/components/modal";
+
 export const metadata = { title: "Dokumen legal" };
 
 export default async function LegalPage({ searchParams }: PageProps<"/finance/legal">) {
@@ -33,10 +35,7 @@ export default async function LegalPage({ searchParams }: PageProps<"/finance/le
     <>
       <PageHeader title="Dokumen legal" subtitle="PKS (Perjanjian Kerja Sama) dan Berita Acara per booking." />
       <div className="space-y-4">
-        <details className="group">
-          <summary className="inline-flex cursor-pointer list-none rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">+ Terbitkan dokumen</summary>
-          <div className="mt-3 max-w-2xl">
-            <Card title="Terbitkan dokumen">
+        <ModalButton label="+ Terbitkan dokumen" title="Terbitkan dokumen">
           <ActionForm action={issueLegalAction} resetOnSuccess>
             <Select name="bookingId" label="Booking" options={bookings.map((b) => ({ value: b.id, label: `${b.code} – ${b.user.profile?.fullName} – ${fmtRange(b.startAt, b.endAt)}` }))} />
             <Select name="type" label="Jenis" options={[{ value: "PKS", label: "PKS" }, { value: "BERITA_ACARA", label: "Berita Acara" }]} />
@@ -44,9 +43,8 @@ export default async function LegalPage({ searchParams }: PageProps<"/finance/le
             <SubmitButton>Terbitkan</SubmitButton>
           </ActionForm>
         
-            </Card>
-          </div>
-        </details>
+            
+        </ModalButton>
         <Card className="min-w-0">
           <FilterBar
             base="/finance/legal"

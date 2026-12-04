@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import type { OpsBooking, OpsCalendar, OpsGuest, OpsItem, OpsOpening } from "@/lib/ops-calendar";
 import { loadCalendarAction, moveBookingAction, moveGuestUseAction } from "@/app/ops/actions";
 import { BookingPanel, ConfirmMove, GuestPanel, MaintenancePanel, Sheet, SlotPanel } from "./panels";
+import { addMonths, daysBetween, MAX_RANGE_DAYS, monthLabel, MonthGrid, monthSpan, type DayEntry } from "../month-grid";
 import { END_MIN, SESSIONS, START_MIN, addDays, clamp, dayLabel, hmOf, isoAt, keyOf, minOf, mondayOf, sessionAt, snap, todayKey } from "./time";
 
 type Unit = { id: string; code: string; name: string; category: string };
-type View = "week" | "day";
+type View = "month" | "week" | "day" | "range";
 
 export type Selection = { date: string; startMin: number; endMin: number; opening?: OpsOpening };
 type Dialog =
@@ -64,6 +65,8 @@ export function OpsCalendarView({ units, initialUnitId, isAdmin }: { units: Unit
   const [unitId, setUnitId] = useState(initialUnitId ?? units[0]?.id ?? "");
   const [view, setView] = useState<View>("week");
   const [anchor, setAnchor] = useState(todayKey());
+  const [rangeFrom, setRangeFrom] = useState(todayKey());
+  const [rangeTo, setRangeTo] = useState(addDays(todayKey(), 13));
   const [data, setData] = useState<OpsCalendar | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
@@ -89,8 +92,20 @@ export function OpsCalendarView({ units, initialUnitId, isAdmin }: { units: Unit
     setHourPx(narrow ? 52 : 44);
   }, []);
 
-  const from = view === "week" ? mondayOf(anchor) : anchor;
-  const days = view === "week" ? 7 : 1;
+  const grid = view === "month" || view === "range";
+  const span =
+    view === "month" ? monthSpan(anchor)
+    : view === "range" ? { from: rangeFrom, days: Math.min(MAX_RANGE_DAYS, Math.max(1, daysBetween(rangeFrom, rangeTo))) }
+    : view === "week" ? { from: mondayOf(anchor), days: 7 }
+    : { from: anchor, days: 1 };
+  const { from, days } = span;
+  const shift = (n: number) => {
+    if (view === "month") setAnchor(addMonths(anchor, n));
+    else if (view === "range") {
+      setRangeFrom(addDays(rangeFrom, n * days));
+      setRangeTo(addDays(rangeFrom, n * days + days - 1));
+    } else setAnchor(addDays(anchor, n * (view === "week" ? 7 : 1)));
+  };
   const dates = useMemo(() => Array.from({ length: days }, (_, i) => addDays(from, i)), [from, days]);
 
   const reload = useCallback(() => {
@@ -255,6 +270,15 @@ export function OpsCalendarView({ units, initialUnitId, isAdmin }: { units: Unit
     };
   }, [data]);
 
+  const monthEntries: DayEntry[] = [
+    ...(data?.items ?? []).map((it) => ({
+      date: keyOf(it.startAt),
+      label: `${hmOf(minOf(it.startAt))} ${it.type === "BOOKING" ? it.customer : it.type === "GUEST" ? it.guestName : "Maintenance"}`,
+      tone: itemTone(it),
+    })),
+    ...(data?.openings ?? []).map((o) => ({ date: keyOf(o.startAt), label: `${hmOf(minOf(o.startAt))} ${o.leaseType === "WET" ? "Wet" : "Dry"} dibuka`, tone: o.leaseType === "WET" ? TONE.wet : TONE.dry })),
+  ].sort((a, b) => a.label.localeCompare(b.label));
+
   return (
     <div className="space-y-4">
       {/* Toolbar */}
@@ -267,17 +291,25 @@ export function OpsCalendarView({ units, initialUnitId, isAdmin }: { units: Unit
           ))}
         </div>
         <div className="flex gap-1 rounded-2xl bg-slate-100 p-1">
-          {(["week", "day"] as View[]).map((v) => (
+          {(["month", "week", "day", "range"] as View[]).map((v) => (
             <button key={v} type="button" onClick={() => setView(v)} className={`rounded-xl px-3 py-1.5 text-sm font-medium transition ${v === view ? "bg-white text-brand-800 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
-              {v === "week" ? "Mingguan" : "Harian"}
+              {({ month: "Bulanan", week: "Mingguan", day: "Harian", range: "Rentang" } as const)[v]}
             </button>
           ))}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
-          <button type="button" onClick={() => setAnchor(addDays(anchor, view === "week" ? -7 : -1))} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-slate-50" aria-label="Sebelumnya">‹</button>
-          <button type="button" onClick={() => setAnchor(todayKey())} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium shadow-sm hover:bg-slate-50">Hari ini</button>
-          <button type="button" onClick={() => setAnchor(addDays(anchor, view === "week" ? 7 : 1))} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-slate-50" aria-label="Berikutnya">›</button>
-          <input type="date" value={anchor} onChange={(e) => e.target.value && setAnchor(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm shadow-sm" aria-label="Pilih tanggal" />
+          <button type="button" onClick={() => shift(-1)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-slate-50" aria-label="Sebelumnya">‹</button>
+          <button type="button" onClick={() => { setAnchor(todayKey()); setRangeFrom(todayKey()); setRangeTo(addDays(todayKey(), 13)); }} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium shadow-sm hover:bg-slate-50">Hari ini</button>
+          <button type="button" onClick={() => shift(1)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-slate-50" aria-label="Berikutnya">›</button>
+          {view === "range" ? (
+            <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+              <input type="date" value={rangeFrom} onChange={(e) => { const v = e.target.value; if (!v) return; setRangeFrom(v); if (v > rangeTo) setRangeTo(v); }} className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm shadow-sm" aria-label="Dari tanggal" />
+              s.d.
+              <input type="date" value={rangeTo} min={rangeFrom} max={addDays(rangeFrom, MAX_RANGE_DAYS - 1)} onChange={(e) => e.target.value && setRangeTo(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm shadow-sm" aria-label="Sampai tanggal" />
+            </span>
+          ) : (
+            <input type="date" value={anchor} onChange={(e) => e.target.value && setAnchor(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-sm shadow-sm" aria-label="Pilih tanggal" />
+          )}
         </div>
       </div>
 
@@ -285,15 +317,26 @@ export function OpsCalendarView({ units, initialUnitId, isAdmin }: { units: Unit
         <div>
           <div className="text-sm font-semibold text-slate-900">{unit?.name}</div>
           <div className="text-xs text-slate-500">
-            {view === "week" ? `${dayLabel(from, { day: "numeric", month: "short" })} – ${dayLabel(addDays(from, 6), { day: "numeric", month: "short", year: "numeric" })}` : dayLabel(from)}
+            {view === "month" ? monthLabel(anchor) : view === "day" ? dayLabel(from) : `${dayLabel(from, { day: "numeric", month: "short" })} – ${dayLabel(addDays(from, days - 1), { day: "numeric", month: "short", year: "numeric" })}`}
             {data && <> · {stats.opened} slot dibuka · {stats.bookings} booking · {stats.guests} tamu{stats.needInstructor ? <> · <b className="text-amber-700">{stats.needInstructor} sesi wet belum ada instruktur</b></> : null}</>}
           </div>
         </div>
-        <p className="text-xs text-slate-500">Klik/seret area kosong untuk membuka slot atau mencatat tamu. Seret booking untuk menggeser.</p>
+        <p className="text-xs text-slate-500">{grid ? "Klik tanggal untuk membuka tampilan harian." : "Klik/seret area kosong untuk membuka slot atau mencatat tamu. Seret booking untuk menggeser."}</p>
       </div>
 
       {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
+      {grid ? (
+        <MonthGrid
+          from={from}
+          days={days}
+          today={today}
+          inside={(d) => (view === "month" ? d.slice(0, 7) === anchor.slice(0, 7) : d >= from && d <= addDays(from, days - 1))}
+          onDay={(d) => { setAnchor(d); setView("day"); }}
+          entries={monthEntries}
+        />
+      ) : (
+        <>
       {/* Grid */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
         <div className="grid select-none" style={{ gridTemplateColumns: `52px repeat(${days}, minmax(${view === "week" ? 96 : 0}px, 1fr))`, minWidth: view === "week" ? 52 + 7 * 96 : undefined }}>
@@ -403,6 +446,8 @@ export function OpsCalendarView({ units, initialUnitId, isAdmin }: { units: Unit
           ))}
         </div>
       </div>
+        </>
+      )}
 
       <Legend />
 

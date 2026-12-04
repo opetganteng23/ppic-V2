@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { Card, PageHeader, cn } from "@/components/ui";
+import { addMonths, dayKeyOrNull, daysBetween, MAX_RANGE_DAYS, monthLabel, MonthGrid, monthSpan } from "@/components/month-grid";
 import { addDaysKey, fmtTime, todayWib, wibDateKey, wibToDate } from "@/lib/time";
 
 export const metadata = { title: "Jadwal" };
@@ -13,21 +14,41 @@ const TONE: Record<string, string> = {
   PENDING_REVIEW: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
 };
 
+const fmtDayShort = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 export default async function SchedulePage({ searchParams }: PageProps<"/admin/schedule">) {
   await requireRole("ADMIN");
   const sp = await searchParams;
-  const from = typeof sp.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : todayWib();
-  const days = Array.from({ length: 7 }, (_, i) => addDaysKey(from, i));
+  const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const view = str("view") === "month" ? "month" : str("view") === "range" ? "range" : "week";
+  const today = todayWib();
+  const picked = dayKeyOrNull(str("from")) ?? today;
+  let to = dayKeyOrNull(str("to")) ?? addDaysKey(picked, 13);
+  if (to < picked) to = picked;
+  const span =
+    view === "month" ? monthSpan(picked)
+    : view === "range" ? { from: picked, days: Math.min(MAX_RANGE_DAYS, daysBetween(picked, to)) }
+    : { from: picked, days: 7 };
+  const from = span.from;
+  const days = Array.from({ length: span.days }, (_, i) => addDaysKey(from, i));
+  const last = days[days.length - 1];
   const start = wibToDate(from, "00:00");
-  const end = wibToDate(addDaysKey(from, 7), "00:00");
-  const [sims, res] = await Promise.all([
+  const end = wibToDate(addDaysKey(last, 1), "00:00");
+  const unitId = str("unit");
+  const href = (o: Record<string, string>) => `?${new URLSearchParams({ view, from: picked, ...(view === "range" ? { to } : {}), ...(unitId ? { unit: unitId } : {}), ...o })}`;
+  const step = (n: number) =>
+    view === "month" ? href({ from: addMonths(picked, n) })
+    : view === "range" ? href({ from: addDaysKey(from, n * span.days), to: addDaysKey(from, n * span.days + span.days - 1) })
+    : href({ from: addDaysKey(from, n * 7) });
+  const [allSims, res] = await Promise.all([
     prisma.simulatorUnit.findMany({ where: { isActive: true }, orderBy: [{ category: "asc" }, { code: "asc" }], include: { modes: { select: { deviceType: true } } } }),
     prisma.reservation.findMany({
-      where: { releasedAt: null, startAt: { lt: end }, endAt: { gt: start } },
+      where: { releasedAt: null, startAt: { lt: end }, endAt: { gt: start }, ...(unitId ? { unitId } : {}) },
       include: { booking: { select: { id: true, code: true, status: true, personCount: true, leaseType: true, program: { select: { name: true } }, user: { select: { profile: { select: { fullName: true } } } }, instructorBlocks: { where: { releasedAt: null }, select: { id: true } } } } },
       orderBy: { startAt: "asc" },
     }),
   ]);
+  const sims = unitId ? allSims.filter((x) => x.id === unitId) : allSims;
   // gabungkan baris per kursi menjadi satu blok per booking/maintenance
   // baris = unit fisik (FFS & FTD berbagi unit yang sama)
   type Block = { key: string; unitId: string; startAt: Date; endAt: Date; seats: number; r: (typeof res)[number] };
@@ -41,20 +62,51 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
   const list = [...blocks.values()];
   return (
     <>
-      <PageHeader
-        title="Jadwal simulator"
-        subtitle="Ketersediaan dihitung langsung dari reservasi aktif. Klik blok untuk membuka booking."
-        actions={
-          <div className="flex gap-2 text-sm">
-            <Link className="rounded border px-3 py-1" href={`?from=${addDaysKey(from, -7)}`}>Minggu lalu</Link>
-            <Link className="rounded border px-3 py-1" href="?">Hari ini</Link>
-            <Link className="rounded border px-3 py-1" href={`?from=${addDaysKey(from, 7)}`}>Minggu depan</Link>
-          </div>
-        }
-      />
+      <PageHeader title="Jadwal simulator" subtitle="Ketersediaan dihitung langsung dari reservasi aktif. Klik blok atau tanggal untuk melihat detail." />
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+        <div className="flex gap-1 rounded-2xl bg-slate-100 p-1">
+          {([["month", "Bulanan"], ["week", "Mingguan"], ["range", "Rentang"]] as const).map(([k, l]) => (
+            <Link key={k} href={href({ view: k })} className={cn("rounded-xl px-3 py-1.5 font-medium", view === k ? "bg-white text-brand-800 shadow-sm" : "text-slate-600")}>{l}</Link>
+          ))}
+        </div>
+        <div className="flex gap-1 rounded-2xl bg-slate-100 p-1">
+          {[{ id: "", name: "Semua unit" }, ...allSims].map((u) => (
+            <Link key={u.id} href={href({ unit: u.id })} className={cn("rounded-xl px-3 py-1.5 font-medium", unitId === u.id ? "bg-white text-brand-800 shadow-sm" : "text-slate-600")}>{u.name}</Link>
+          ))}
+        </div>
+        <span className="font-semibold text-slate-900">
+          {view === "month" ? monthLabel(picked) : `${fmtDayShort(from)} – ${fmtDayShort(last)}`} · {list.filter((b) => b.r.kind !== "MAINTENANCE").length} sesi
+        </span>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Link className="rounded-xl border border-slate-200 bg-white px-3 py-1.5" href={step(-1)} aria-label="Sebelumnya">‹</Link>
+          <Link className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-medium" href={href({ from: today, to: addDaysKey(today, 13) })}>Hari ini</Link>
+          <Link className="rounded-xl border border-slate-200 bg-white px-3 py-1.5" href={step(1)} aria-label="Berikutnya">›</Link>
+          <form className="flex flex-wrap items-center gap-1.5">
+            <input type="hidden" name="view" value={view} />
+            {unitId && <input type="hidden" name="unit" value={unitId} />}
+            <input key={picked} type="date" name="from" defaultValue={picked} className="rounded-xl border border-slate-200 bg-white px-2 py-1.5" aria-label="Dari tanggal" />
+            {view === "range" && <>s.d.<input key={to} type="date" name="to" defaultValue={to} className="rounded-xl border border-slate-200 bg-white px-2 py-1.5" aria-label="Sampai tanggal" /></>}
+            <button className="rounded-xl bg-slate-800 px-3 py-1.5 font-semibold text-white">Tampilkan</button>
+          </form>
+        </div>
+      </div>
+      {view === "month" ? (
+        <MonthGrid
+          from={from}
+          days={span.days}
+          today={today}
+          inside={(d) => d.slice(0, 7) === picked.slice(0, 7)}
+          dayHref={(d) => href({ view: "range", from: d, to: d })}
+          entries={list.map((b) => ({
+            date: wibDateKey(b.startAt),
+            label: b.r.kind === "MAINTENANCE" ? `${fmtTime(b.startAt)} Maintenance` : `${fmtTime(b.startAt)} ${b.r.booking?.user.profile?.fullName ?? "Sesi"}`,
+            tone: `border-transparent ${b.r.kind === "MAINTENANCE" ? "bg-slate-200 text-slate-700" : (TONE[b.r.booking?.status ?? ""] ?? "bg-slate-100 text-slate-700")}`,
+          }))}
+        />
+      ) : (
       <Card>
         <div className="-mx-5 overflow-x-auto">
-          <table className="w-full min-w-[900px] table-fixed text-xs">
+          <table className="w-full table-fixed text-xs" style={{ minWidth: Math.max(900, 128 + days.length * 120) }}>
             <thead>
               <tr>
                 <th className="w-32 px-2 py-2 text-left">Unit</th>
@@ -91,6 +143,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
         </div>
         <p className="mt-3 text-xs text-slate-500">Hijau = terkonfirmasi · Biru = validasi bayar · Kuning = menunggu bayar/verifikasi (ditahan sementara) · Abu = maintenance</p>
       </Card>
+      )}
     </>
   );
 }
