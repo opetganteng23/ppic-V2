@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { Alert, Card, PageHeader, StatusBadge, Table, Td } from "@/components/ui";
+import { Alert, Card, PageHeader, StatusBadge, Td } from "@/components/ui";
 import { ActionForm, Input, Select, SubmitButton } from "@/components/forms";
+import { dateRange, dayKey, FilterBar, oneOf, pageParams, Pager, ScrollTable } from "@/components/filters";
 import { fmtDateTime } from "@/lib/time";
 import type { Prisma, Role } from "@/generated/prisma/client";
 import { createUserAction } from "../actions";
@@ -13,28 +14,53 @@ const ROLES: Role[] = ["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT", "OPS1
 export default async function UsersPage({ searchParams }: PageProps<"/admin/users">) {
   await requireRole("ADMIN");
   const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const role = typeof sp.role === "string" && ROLES.includes(sp.role as Role) ? (sp.role as Role) : undefined;
+  const { str, size, page } = pageParams(sp);
+  const q = str("q");
+  const role = oneOf(str("role"), ROLES);
+  const active = oneOf(str("active"), ["ya", "tidak"] as const);
+  const verified = oneOf(str("verified"), ["ya", "tidak"] as const);
+  const profile = oneOf(str("profile"), ["PENDING", "APPROVED", "REJECTED"] as const);
+  const type = oneOf(str("type"), ["PERSONAL", "COMPANY"] as const);
+  const company = str("company");
+  const from = dayKey(str("from"));
+  const to = dayKey(str("to"));
+  const created = dateRange(from, to);
   const where: Prisma.UserWhereInput = {
     ...(role ? { role } : {}),
-    ...(q ? { OR: [{ username: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { profile: { fullName: { contains: q, mode: "insensitive" } } }] } : {}),
+    ...(active ? { isActive: active === "ya" } : {}),
+    ...(verified ? { emailVerifiedAt: verified === "ya" ? { not: null } : null } : {}),
+    ...(profile || type ? { profile: { ...(profile ? { status: profile } : {}), ...(type ? { registrationType: type } : {}) } } : {}),
+    ...(company ? { companyId: company } : {}),
+    ...(created ? { createdAt: created } : {}),
+    ...(q ? { OR: [{ username: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { profile: { fullName: { contains: q, mode: "insensitive" } } }, { profile: { phone: { contains: q } } }] } : {}),
   };
-  const users = await prisma.user.findMany({ where, include: { profile: true, company: true }, orderBy: { createdAt: "desc" }, take: 300 });
+  const [total, users, companies] = await Promise.all([
+    prisma.user.count({ where }),
+    prisma.user.findMany({ where, include: { profile: true, company: true }, orderBy: { createdAt: "desc" }, skip: (page - 1) * size, take: size }),
+    prisma.company.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
   return (
     <>
       <PageHeader title="Pengguna" />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card>
-          <form className="mb-4 flex flex-wrap gap-2 text-sm">
-            <input name="q" defaultValue={q} placeholder="Cari nama/username/email" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950" />
-            <select name="role" defaultValue={role ?? ""} className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950">
-              <option value="">Semua peran</option>
-              {ROLES.map((r) => <option key={r}>{r}</option>)}
-            </select>
-            <button className="rounded-lg bg-slate-800 px-3 py-1.5 text-white">Filter</button>
-          </form>
+          <FilterBar
+            base="/admin/users"
+            size={size}
+            fields={[
+              { type: "search", name: "q", label: "Cari nama / email / HP", value: q },
+              { type: "select", name: "role", label: "Peran", value: role ?? "", all: "Semua peran", options: ROLES.map((r) => [r, r]) },
+              { type: "select", name: "active", label: "Akun", value: active ?? "", all: "Semua", options: [["ya", "Aktif"], ["tidak", "Nonaktif"]] },
+              { type: "select", name: "verified", label: "Email", value: verified ?? "", all: "Semua", options: [["ya", "Terverifikasi"], ["tidak", "Belum verifikasi"]] },
+              { type: "select", name: "profile", label: "Status profil", value: profile ?? "", all: "Semua", options: [["PENDING", "Menunggu"], ["APPROVED", "Disetujui"], ["REJECTED", "Ditolak"]] },
+              { type: "select", name: "type", label: "Jenis daftar", value: type ?? "", all: "Semua", options: [["PERSONAL", "Perorangan"], ["COMPANY", "Perusahaan"]] },
+              { type: "select", name: "company", label: "Perusahaan", value: company, all: "Semua", options: companies.map((c) => [c.id, c.name]) },
+              { type: "date", name: "from", label: "Daftar dari", value: from },
+              { type: "date", name: "to", label: "sampai", value: to },
+            ]}
+          />
           {sp.deleted === "1" && <div className="mb-4"><Alert tone="green">Akun berhasil dihapus.</Alert></div>}
-          <Table head={["Nama", "Email", "Peran", "Profil", "Login terakhir", "Aksi"]}>
+          <ScrollTable head={["Nama", "Email", "Peran", "Profil", "Login terakhir", "Aksi"]} empty={users.length === 0}>
             {users.map((u) => (
               <tr key={u.id} className={u.isActive ? "" : "opacity-50"}>
                 <Td><Link href={`/admin/users/${u.id}`} className="font-medium text-brand-700 hover:underline">{u.profile?.fullName ?? u.username}</Link><div className="text-xs text-slate-500">@{u.username}{u.company ? ` · ${u.company.name}` : ""}</div></Td>
@@ -45,7 +71,8 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 <Td><Link href={`/admin/users/${u.id}`} className="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Kelola</Link></Td>
               </tr>
             ))}
-          </Table>
+          </ScrollTable>
+          <Pager base="/admin/users" params={{ q, role: role ?? "", active: active ?? "", verified: verified ?? "", profile: profile ?? "", type: type ?? "", company, from, to }} page={page} size={size} total={total} />
         </Card>
         <Card title="Buat akun (staf / pengguna)">
           <ActionForm action={createUserAction} resetOnSuccess>

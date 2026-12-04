@@ -4,7 +4,11 @@ import type { Prisma } from "@/generated/prisma/client";
 import { requireRole } from "@/lib/auth";
 import { Card, PageHeader } from "@/components/ui";
 import { addDaysKey, fmtDateTime, wibToDate } from "@/lib/time";
+import { oneOf } from "@/components/filters";
+import { AutoSubmit } from "@/components/auto-submit";
 import { pageParams, Pager, ScrollTable } from "@/components/log-gate/table";
+
+const ROLES = ["USER", "ADMIN", "FINANCE", "INSTRUCTOR", "REPORT", "OPS142", "SISTEM"] as const;
 
 export const metadata = { title: "Audit log" };
 
@@ -14,11 +18,13 @@ export default async function LogsPage({ searchParams }: PageProps<"/admin/logs"
   await requireRole("ADMIN");
   const { str, size, page } = pageParams(await searchParams);
   const action = str("action").toUpperCase();
+  const role = oneOf(str("role"), ROLES);
   const actor = str("actor");
   const from = day(str("from"));
   const to = day(str("to"));
   const where: Prisma.AuditLogWhereInput = {
     ...(action ? { action: { contains: action } } : {}),
+    ...(role ? { actorRole: role === "SISTEM" ? null : role } : {}),
     ...(actor ? { actor: { OR: [{ username: { contains: actor, mode: "insensitive" } }, { profile: { fullName: { contains: actor, mode: "insensitive" } } }] } } : {}),
     ...(from || to ? { createdAt: { ...(from ? { gte: wibToDate(from, "00:00") } : {}), ...(to ? { lt: wibToDate(addDaysKey(to, 1), "00:00") } : {}) } } : {}),
   };
@@ -33,10 +39,17 @@ export default async function LogsPage({ searchParams }: PageProps<"/admin/logs"
     <>
       <PageHeader title="Audit log" />
       <Card>
-        <form className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+        <form key={`${role}|${action}|${actor}|${from}|${to}`} className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+          <AutoSubmit />
           <input type="hidden" name="size" value={size} />
-          <label className="grid gap-1 text-xs text-slate-500">Aksi<input name="action" defaultValue={action} placeholder="mis. LOGIN" className={input} /></label>
-          <label className="grid gap-1 text-xs text-slate-500">Pelaku<input name="actor" defaultValue={actor} placeholder="nama / username" className={input} /></label>
+          <label className="grid gap-1 text-xs text-slate-500">Peran pelaku
+            <select name="role" defaultValue={role ?? ""} className={input}>
+              <option value="">Semua peran</option>
+              {ROLES.map((r) => <option key={r}>{r}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-xs text-slate-500">Jenis aksi<input name="action" defaultValue={action} placeholder="mis. LOGIN" className={input} /></label>
+          <label className="grid gap-1 text-xs text-slate-500">Nama pelaku<input name="actor" defaultValue={actor} placeholder="nama / username" className={input} /></label>
           <label className="grid gap-1 text-xs text-slate-500">Dari<input type="date" name="from" defaultValue={from} className={input} /></label>
           <label className="grid gap-1 text-xs text-slate-500">Sampai<input type="date" name="to" defaultValue={to} className={input} /></label>
           <button className="rounded-lg bg-slate-800 px-4 py-1.5 font-semibold text-white">Filter</button>
@@ -54,7 +67,7 @@ export default async function LogsPage({ searchParams }: PageProps<"/admin/logs"
             </tr>
           ))}
         </ScrollTable>
-        <Pager base="/admin/logs" params={{ action, actor, from, to }} page={page} size={size} total={total} />
+        <Pager base="/admin/logs" params={{ role: role ?? "", action, actor, from, to }} page={page} size={size} total={total} />
       </Card>
     </>
   );

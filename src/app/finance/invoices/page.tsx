@@ -8,6 +8,8 @@ import { isOverdue, unbilledWhere } from "@/lib/company-invoices";
 import { addDaysKey, fmtIdr, fmtShortDate, todayWib, wibToDate } from "@/lib/time";
 import { createInvoiceAction } from "./actions";
 
+import { dateRange, dayKey, FilterBar, pageParams, Pager, ScrollTable } from "@/components/filters";
+
 export const metadata = { title: "Invoice perusahaan" };
 
 const FILTERS = { open: "Belum lunas", overdue: "Lewat jatuh tempo", validation: "Menunggu validasi", paid: "Lunas", void: "Dibatalkan", all: "Semua" } as const;
@@ -15,6 +17,12 @@ const FILTERS = { open: "Belum lunas", overdue: "Lewat jatuh tempo", validation:
 export default async function CompanyInvoicesPage({ searchParams }: PageProps<"/finance/invoices">) {
   await requireRole("FINANCE", "ADMIN");
   const sp = await searchParams;
+  const { str, size, page } = pageParams(sp);
+  const q = str("q");
+  const company = str("company");
+  const from = dayKey(str("from"));
+  const to = dayKey(str("to"));
+  const terbit = dateRange(from, to);
   const f = (typeof sp.f === "string" && sp.f in FILTERS ? sp.f : "open") as keyof typeof FILTERS;
   const now = new Date();
   const today = todayWib();
@@ -27,10 +35,12 @@ export default async function CompanyInvoicesPage({ searchParams }: PageProps<"/
     void: { status: "VOID" as const },
     all: {},
   }[f];
+  const listWhere = { ...statusWhere, ...(company ? { companyId: company } : {}), ...(terbit ? { issuedAt: terbit } : {}), ...(q ? { number: { contains: q, mode: "insensitive" as const } } : {}) };
+  const [total, allCompanies] = await Promise.all([prisma.companyInvoice.count({ where: listWhere }), prisma.company.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } })]);
   const [unbilled, companies, invoices, openAgg, overdueAgg] = await Promise.all([
     prisma.booking.groupBy({ by: ["companyId"], where: unbilledWhere(undefined, wibToDate(today, "00:00")), _sum: { priceAmount: true }, _count: true, _min: { startAt: true } }),
     prisma.company.findMany({ where: { billingMode: "INVOICE" }, select: { id: true, name: true, billingCycle: true, paymentTermDays: true } }),
-    prisma.companyInvoice.findMany({ where: statusWhere, include: { company: true }, orderBy: [{ dueAt: "asc" }], take: 200 }),
+    prisma.companyInvoice.findMany({ where: listWhere, include: { company: true }, orderBy: [{ dueAt: "asc" }], skip: (page - 1) * size, take: size }),
     prisma.companyInvoice.aggregate({ where: { status: { in: ["ISSUED", "PENDING_VALIDATION"] } }, _sum: { total: true }, _count: true }),
     prisma.companyInvoice.aggregate({ where: { status: { in: ["ISSUED", "PENDING_VALIDATION"] }, dueAt: { lt: now } }, _sum: { total: true }, _count: true }),
   ]);
@@ -69,8 +79,19 @@ export default async function CompanyInvoicesPage({ searchParams }: PageProps<"/
           })}
         </Table>
       </Card>
-      <Card title="Daftar invoice" className="mt-6" actions={<div className="flex flex-wrap gap-3 text-sm">{Object.entries(FILTERS).map(([k, l]) => <Link key={k} href={`?f=${k}`} className={k === f ? "font-semibold text-slate-900 dark:text-slate-100" : "text-brand-700 hover:underline"}>{l}</Link>)}</div>}>
-        <Table head={["Nomor", "Perusahaan", "Terbit", "Jatuh tempo", "Total", "Status"]} empty="Tidak ada invoice">
+      <Card title="Daftar invoice" className="mt-6">
+        <FilterBar
+          base="/finance/invoices"
+          size={size}
+          fields={[
+            { type: "search", name: "q", label: "Cari nomor invoice", value: q },
+            { type: "select", name: "f", label: "Status", value: f === "open" ? "" : f, all: FILTERS.open, options: Object.entries(FILTERS).filter(([k]) => k !== "open") },
+            { type: "select", name: "company", label: "Perusahaan", value: company, all: "Semua", options: allCompanies.map((c) => [c.id, c.name]) },
+            { type: "date", name: "from", label: "Terbit dari", value: from },
+            { type: "date", name: "to", label: "sampai", value: to },
+          ]}
+        />
+        <ScrollTable head={["Nomor", "Perusahaan", "Terbit", "Jatuh tempo", "Total", "Status"]} empty={invoices.length === 0}>
           {invoices.map((i) => (
             <tr key={i.id}>
               <Td><Link href={`/finance/invoices/${i.id}`} className="text-brand-700 hover:underline">{i.number}</Link></Td>
@@ -81,7 +102,8 @@ export default async function CompanyInvoicesPage({ searchParams }: PageProps<"/
               <Td><InvoiceStatusBadge inv={i} /></Td>
             </tr>
           ))}
-        </Table>
+        </ScrollTable>
+        <Pager base="/finance/invoices" params={{ q, f: f === "open" ? "" : f, company, from, to }} page={page} size={size} total={total} />
       </Card>
     </>
   );

@@ -1,19 +1,41 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
-import { Card, PageHeader, StatusBadge, Table, Td } from "@/components/ui";
+import { Card, PageHeader, StatusBadge, Td } from "@/components/ui";
 import { ActionForm, Input, SubmitButton } from "@/components/forms";
 import { fmtDateTime, fmtIdr, fmtRange } from "@/lib/time";
 import { setTaxInvoiceAction, validatePaymentAction } from "../actions";
+
+import { dateRange, dayKey, FilterBar, oneOf, pageParams, Pager, ScrollTable } from "@/components/filters";
 
 export const metadata = { title: "Pembayaran" };
 
 export default async function PaymentsPage({ searchParams }: PageProps<"/finance/payments">) {
   const me = await requireRole("FINANCE", "ADMIN");
   const sp = await searchParams;
-  const [pending, recent] = await Promise.all([
+  const { str, size, page } = pageParams(sp);
+  const tab = str("tab") === "tax" ? "tax" : "";
+  const q = str("q");
+  const status = oneOf(str("status"), ["UNPAID", "PAID", "REJECTED", "EXPIRED", "REFUNDED"] as const);
+  const method = oneOf(str("method"), ["DOKU", "TRANSFER", "QRIS"] as const);
+  const kind = oneOf(str("kind"), ["FULL", "DEPOSIT", "BALANCE"] as const);
+  const from = dayKey(str("from"));
+  const to = dayKey(str("to"));
+  const dibuat = dateRange(from, to);
+  const historyWhere = {
+    AND: [
+      tab ? { status: "PAID" as const, taxInvoiceNumber: null } : { status: { not: "PENDING_VALIDATION" as const } },
+      ...(status ? [{ status }] : []),
+      ...(method ? [{ method }] : []),
+      ...(kind ? [{ kind }] : []),
+      ...(dibuat ? [{ createdAt: dibuat }] : []),
+      ...(q ? [{ OR: [{ invoiceNumber: { contains: q, mode: "insensitive" as const } }, { booking: { code: { contains: q, mode: "insensitive" as const } } }, { booking: { user: { profile: { fullName: { contains: q, mode: "insensitive" as const } } } } }] }] : []),
+    ],
+  };
+  const [pending, total, recent] = await Promise.all([
     prisma.payment.findMany({ where: { status: "PENDING_VALIDATION" }, include: { booking: { include: { user: { include: { profile: true } }, simulator: true } } }, orderBy: { paidAt: "asc" } }),
-    prisma.payment.findMany({ where: sp.tab === "tax" ? { status: "PAID", taxInvoiceNumber: null } : { status: { not: "PENDING_VALIDATION" } }, include: { booking: { include: { user: { include: { profile: true } } } }, validatedBy: { include: { profile: true } } }, orderBy: { updatedAt: "desc" }, take: 100 }),
+    prisma.payment.count({ where: historyWhere }),
+    prisma.payment.findMany({ where: historyWhere, include: { booking: { include: { user: { include: { profile: true } } } }, validatedBy: { include: { profile: true } } }, orderBy: { updatedAt: "desc" }, skip: (page - 1) * size, take: size }),
   ]);
   return (
     <>
@@ -41,8 +63,21 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/finance
             ))}
           </div>
         </Card>
-        <Card title={sp.tab === "tax" ? "Lunas tanpa nomor faktur pajak" : "Riwayat"} actions={<Link href={sp.tab === "tax" ? "?" : "?tab=tax"} className="text-sm text-brand-700 hover:underline">{sp.tab === "tax" ? "Semua riwayat" : "Belum ada faktur pajak"}</Link>}>
-          <Table head={["Invoice", "Booking", "Jumlah", "Status", "Faktur pajak"]}>
+        <Card title={tab ? "Lunas tanpa nomor faktur pajak" : "Riwayat"} actions={<Link href={tab ? "?" : "?tab=tax"} className="text-sm text-brand-700 hover:underline">{tab ? "Semua riwayat" : "Belum ada faktur pajak"}</Link>}>
+          <FilterBar
+            base="/finance/payments"
+            size={size}
+            fields={[
+              { type: "search", name: "q", label: "Cari invoice / booking / nama", value: q },
+              { type: "select", name: "status", label: "Status", value: status ?? "", all: "Semua status", options: [["UNPAID", "Belum dibayar"], ["PAID", "Lunas"], ["REJECTED", "Ditolak"], ["EXPIRED", "Kedaluwarsa"], ["REFUNDED", "Direfund"]] },
+              { type: "select", name: "method", label: "Metode", value: method ?? "", all: "Semua", options: [["DOKU", "DOKU"], ["TRANSFER", "Transfer"], ["QRIS", "QRIS"]] },
+              { type: "select", name: "kind", label: "Jenis", value: kind ?? "", all: "Semua", options: [["FULL", "Penuh"], ["DEPOSIT", "Uang muka"], ["BALANCE", "Pelunasan"]] },
+              { type: "select", name: "tab", label: "Faktur pajak", value: tab, all: "Semua", options: [["tax", "Lunas, belum ada faktur"]] },
+              { type: "date", name: "from", label: "Dibuat dari", value: from },
+              { type: "date", name: "to", label: "sampai", value: to },
+            ]}
+          />
+          <ScrollTable head={["Invoice", "Booking", "Jumlah", "Status", "Faktur pajak"]} empty={recent.length === 0}>
             {recent.map((p) => (
               <tr key={p.id}>
                 <Td><a href={`/api/invoices/${p.id}`} target="_blank" className="text-brand-700 hover:underline">{p.invoiceNumber}</a><div className="text-xs text-slate-500">{p.method} · {fmtDateTime(p.validatedAt ?? p.updatedAt)}</div></Td>
@@ -60,7 +95,8 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/finance
                 </Td>
               </tr>
             ))}
-          </Table>
+          </ScrollTable>
+          <Pager base="/finance/payments" params={{ q, status: status ?? "", method: method ?? "", kind: kind ?? "", tab, from, to }} page={page} size={size} total={total} />
         </Card>
       </div>
     </>
