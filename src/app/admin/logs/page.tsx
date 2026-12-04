@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { Card, PageHeader, Table, Td } from "@/components/ui";
@@ -12,7 +13,7 @@ export default async function LogsPage({ searchParams }: PageProps<"/admin/logs"
   const logs = await prisma.auditLog.findMany({ where: action ? { action: { contains: action } } : {}, include: { actor: { include: { profile: true } } }, orderBy: { createdAt: "desc" }, take: 300 });
   return (
     <>
-      <PageHeader title="Audit log" actions={<a href="/api/reports/export?type=audit" className="text-sm text-brand-700 hover:underline">Ekspor CSV</a>} />
+      <PageHeader title="Audit log" actions={<><Link href="/admin/logs/ip" className="text-sm text-brand-700 hover:underline">Log IP</Link><a href="/api/reports/export?type=audit" className="text-sm text-brand-700 hover:underline">Ekspor CSV</a></>} />
       <Card>
         <form className="mb-4 flex gap-2 text-sm">
           <input name="action" defaultValue={action} placeholder="Filter aksi, mis. LOGIN" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950" />
