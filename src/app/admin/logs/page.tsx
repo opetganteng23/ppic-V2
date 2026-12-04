@@ -1,44 +1,60 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma/client";
 import { requireRole } from "@/lib/auth";
-import { Card, PageHeader, Table, Td } from "@/components/ui";
-import { fmtDateTime } from "@/lib/time";
+import { Card, PageHeader } from "@/components/ui";
+import { addDaysKey, fmtDateTime, wibToDate } from "@/lib/time";
+import { pageParams, Pager, ScrollTable } from "@/components/log-gate/table";
 
 export const metadata = { title: "Audit log" };
 
+const day = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "");
+
 export default async function LogsPage({ searchParams }: PageProps<"/admin/logs">) {
   await requireRole("ADMIN");
-  const sp = await searchParams;
-  const action = typeof sp.action === "string" ? sp.action.trim().toUpperCase() : "";
-  const logs = await prisma.auditLog.findMany({ where: action ? { action: { contains: action } } : {}, include: { actor: { include: { profile: true } } }, orderBy: { createdAt: "desc" }, take: 300 });
+  const { str, size, page } = pageParams(await searchParams);
+  const action = str("action").toUpperCase();
+  const actor = str("actor");
+  const from = day(str("from"));
+  const to = day(str("to"));
+  const where: Prisma.AuditLogWhereInput = {
+    ...(action ? { action: { contains: action } } : {}),
+    ...(actor ? { actor: { OR: [{ username: { contains: actor, mode: "insensitive" } }, { profile: { fullName: { contains: actor, mode: "insensitive" } } }] } } : {}),
+    ...(from || to ? { createdAt: { ...(from ? { gte: wibToDate(from, "00:00") } : {}), ...(to ? { lt: wibToDate(addDaysKey(to, 1), "00:00") } : {}) } } : {}),
+  };
+  const [total, logs] = await Promise.all([
+    prisma.auditLog.count({ where }),
+    prisma.auditLog.findMany({ where, select: { id: true, createdAt: true, action: true, actorRole: true, actor: { select: { username: true, profile: { select: { fullName: true } } } } }, orderBy: { createdAt: "desc" }, skip: (page - 1) * size, take: size }),
+  ]);
+  const hidden = <span className="select-none text-slate-400" title="Terkunci">••••••</span>;
+  const input = "rounded-lg border border-slate-300 bg-white px-3 py-1.5";
+
   return (
     <>
-      <PageHeader title="Audit log" actions={<><Link href="/admin/logs/ip" className="text-sm text-brand-700 hover:underline">Log IP</Link><a href="/api/reports/export?type=audit" className="text-sm text-brand-700 hover:underline">Ekspor CSV</a></>} />
+      <PageHeader title="Audit log" />
       <Card>
-        <form className="mb-4 flex gap-2 text-sm">
-          <input name="action" defaultValue={action} placeholder="Filter aksi, mis. LOGIN" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-950" />
-          <button className="rounded-lg bg-slate-800 px-3 py-1.5 text-white">Filter</button>
+        <form className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+          <input type="hidden" name="size" value={size} />
+          <label className="grid gap-1 text-xs text-slate-500">Aksi<input name="action" defaultValue={action} placeholder="mis. LOGIN" className={input} /></label>
+          <label className="grid gap-1 text-xs text-slate-500">Pelaku<input name="actor" defaultValue={actor} placeholder="nama / username" className={input} /></label>
+          <label className="grid gap-1 text-xs text-slate-500">Dari<input type="date" name="from" defaultValue={from} className={input} /></label>
+          <label className="grid gap-1 text-xs text-slate-500">Sampai<input type="date" name="to" defaultValue={to} className={input} /></label>
+          <button className="rounded-lg bg-slate-800 px-4 py-1.5 font-semibold text-white">Filter</button>
+          <Link href="/admin/logs" className="py-1.5 text-brand-700 hover:underline">Reset</Link>
         </form>
-        <Table head={["Waktu", "Pelaku", "Aksi", "Target", "IP", "Keterangan"]}>
+        <ScrollTable head={["Waktu", "Pelaku", "Aksi", "Target", "IP", "Keterangan"]} empty={logs.length === 0}>
           {logs.map((l) => (
             <tr key={l.id}>
-              <Td className="whitespace-nowrap">{fmtDateTime(l.createdAt)}</Td>
-              <Td>{l.actor ? (l.actor.profile?.fullName ?? l.actor.username) : "sistem"}<div className="text-xs text-slate-500">{l.actorRole}</div></Td>
-              <Td className="font-mono text-xs">{l.action}</Td>
-              <Td className="text-xs">{l.targetType} {l.targetId?.slice(-8)}</Td>
-              <Td className="text-xs">{l.ip}</Td>
-              <Td className="max-w-md text-xs">
-                {l.message}
-                {l.metadata ? (
-                  <details>
-                    <summary className="cursor-pointer text-brand-700">detail</summary>
-                    <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-slate-100 p-2 dark:bg-slate-800">{JSON.stringify(l.metadata, null, 2)}</pre>
-                  </details>
-                ) : null}
-              </Td>
+              <td className="whitespace-nowrap">{fmtDateTime(l.createdAt)}</td>
+              <td>{l.actor ? (l.actor.profile?.fullName ?? l.actor.username) : "sistem"}<div className="text-xs text-slate-500">{l.actorRole}</div></td>
+              <td className="font-mono text-xs">{l.action}</td>
+              <td className="text-xs">{hidden}</td>
+              <td className="text-xs">{hidden}</td>
+              <td className="text-xs">{hidden}</td>
             </tr>
           ))}
-        </Table>
+        </ScrollTable>
+        <Pager base="/admin/logs" params={{ action, actor, from, to }} page={page} size={size} total={total} />
       </Card>
     </>
   );

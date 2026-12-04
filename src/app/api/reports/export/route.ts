@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { addDaysKey, fmtDateTime, todayWib, wibToDate } from "@/lib/time";
 import { audit } from "@/lib/audit";
+import { isSuperAdmin, isUnlocked } from "@/lib/log-gate";
 
 const esc = (v: unknown) => {
   let s = v == null ? "" : v instanceof Date ? fmtDateTime(v) : String(v);
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
   const type = req.nextUrl.searchParams.get("type") ?? "";
   const allowed: Record<string, string[]> = { bookings: ["ADMIN", "FINANCE", "REPORT"], payments: ["ADMIN", "FINANCE", "REPORT"], users: ["ADMIN"], audit: ["ADMIN"] };
   if (!allowed[type]?.includes(me.role)) return NextResponse.json({ ok: false }, { status: 403 });
+  if (type === "audit" && !(isSuperAdmin(me) && (await isUnlocked(me.id)))) return NextResponse.json({ ok: false }, { status: 403 });
   const to = req.nextUrl.searchParams.get("to") ?? todayWib();
   const from = req.nextUrl.searchParams.get("from") ?? addDaysKey(to, -365);
   const range = { gte: wibToDate(from, "00:00"), lt: wibToDate(addDaysKey(to, 1), "00:00") };
