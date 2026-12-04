@@ -32,7 +32,21 @@ export default async function LegalPage({ searchParams }: PageProps<"/finance/le
   return (
     <>
       <PageHeader title="Dokumen legal" subtitle="PKS (Perjanjian Kerja Sama) dan Berita Acara per booking." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="space-y-4">
+        <details className="group">
+          <summary className="inline-flex cursor-pointer list-none rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">+ Terbitkan dokumen</summary>
+          <div className="mt-3 max-w-2xl">
+            <Card title="Terbitkan dokumen">
+          <ActionForm action={issueLegalAction} resetOnSuccess>
+            <Select name="bookingId" label="Booking" options={bookings.map((b) => ({ value: b.id, label: `${b.code} – ${b.user.profile?.fullName} – ${fmtRange(b.startAt, b.endAt)}` }))} />
+            <Select name="type" label="Jenis" options={[{ value: "PKS", label: "PKS" }, { value: "BERITA_ACARA", label: "Berita Acara" }]} />
+            <Input type="file" name="file" label="File (PDF bertanda tangan)" accept=".pdf" required />
+            <SubmitButton>Terbitkan</SubmitButton>
+          </ActionForm>
+        
+            </Card>
+          </div>
+        </details>
         <Card className="min-w-0">
           <FilterBar
             base="/finance/legal"
@@ -58,14 +72,7 @@ export default async function LegalPage({ searchParams }: PageProps<"/finance/le
           </ScrollTable>
           <Pager base="/finance/legal" params={{ q, type: type ?? "", status: status ?? "", from, to }} page={page} size={size} total={total} />
         </Card>
-        <Card title="Terbitkan dokumen">
-          <ActionForm action={issueLegalAction} resetOnSuccess>
-            <Select name="bookingId" label="Booking" options={bookings.map((b) => ({ value: b.id, label: `${b.code} – ${b.user.profile?.fullName} – ${fmtRange(b.startAt, b.endAt)}` }))} />
-            <Select name="type" label="Jenis" options={[{ value: "PKS", label: "PKS" }, { value: "BERITA_ACARA", label: "Berita Acara" }]} />
-            <Input type="file" name="file" label="File (PDF bertanda tangan)" accept=".pdf" required />
-            <SubmitButton>Terbitkan</SubmitButton>
-          </ActionForm>
-        </Card>
+
       </div>
     </>
   );

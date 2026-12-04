@@ -5,7 +5,7 @@ export const PAGE_SIZES = [10, 30, 50];
 
 export function pageParams(sp: Record<string, string | string[] | undefined>) {
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim() : "");
-  const size = PAGE_SIZES.includes(Number(str("size"))) ? Number(str("size")) : 10;
+  const size = PAGE_SIZES.includes(Number(str("size"))) ? Number(str("size")) : 30;
   const page = Math.max(1, Math.floor(Number(str("page"))) || 1);
   return { str, size, page };
 }
@@ -13,7 +13,7 @@ export function pageParams(sp: Record<string, string | string[] | undefined>) {
 /** Tabel berbingkai: digeser ke samping/bawah di dalam kotak, judul kolom tetap terlihat. */
 export function ScrollTable({ head, empty, children }: { head: string[]; empty: boolean; children: ReactNode }) {
   return (
-    <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
+    <div className="max-h-[max(24rem,calc(100vh-19rem))] overflow-auto rounded-xl border border-slate-200">
       <table className="w-full min-w-[860px] text-left text-sm">
         <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] uppercase tracking-wider text-slate-500">
           <tr>{head.map((h) => <th key={h} className="whitespace-nowrap px-4 py-2.5 font-semibold">{h}</th>)}</tr>

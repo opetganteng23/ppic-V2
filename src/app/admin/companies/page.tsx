@@ -31,7 +31,23 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/admin/
   return (
     <>
       <PageHeader title="Perusahaan / maskapai" subtitle="Verifikasi dokumen perusahaan, syarat bayar (di depan / invoice bertermin), harga kontrak, dan kuota jam." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="space-y-4">
+        <details className="group">
+          <summary className="inline-flex cursor-pointer list-none rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">+ Tambah perusahaan</summary>
+          <div className="mt-3 max-w-2xl">
+            <Card title="Tambah perusahaan">
+          <ActionForm action={saveCompanyAction} resetOnSuccess>
+            <Input name="name" label="Nama" required />
+            <Select name="kind" label="Jenis pelanggan" defaultValue="AIRLINE" options={[{ value: "AIRLINE", label: "Maskapai" }, { value: "ATO", label: "Sekolah penerbangan / ATO" }, { value: "OTHER", label: "Perusahaan lain" }]} />
+            <Input name="npwp" label="NPWP" />
+            <Input name="billingEmail" type="email" label="Email penagihan" />
+            <Input name="depositPercent" type="number" min={1} max={100} label="Uang muka (%)" hint="Kosongkan bila bayar penuh" />
+            <SubmitButton>Simpan</SubmitButton>
+          </ActionForm>
+        
+            </Card>
+          </div>
+        </details>
         <Card className="min-w-0">
           <FilterBar
             base="/admin/companies"
@@ -57,16 +73,7 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/admin/
           </ScrollTable>
           <Pager base="/admin/companies" params={{ q, status: status ?? "", kind: kind ?? "", billing: billing ?? "" }} page={page} size={size} total={total} />
         </Card>
-        <Card title="Tambah perusahaan">
-          <ActionForm action={saveCompanyAction} resetOnSuccess>
-            <Input name="name" label="Nama" required />
-            <Select name="kind" label="Jenis pelanggan" defaultValue="AIRLINE" options={[{ value: "AIRLINE", label: "Maskapai" }, { value: "ATO", label: "Sekolah penerbangan / ATO" }, { value: "OTHER", label: "Perusahaan lain" }]} />
-            <Input name="npwp" label="NPWP" />
-            <Input name="billingEmail" type="email" label="Email penagihan" />
-            <Input name="depositPercent" type="number" min={1} max={100} label="Uang muka (%)" hint="Kosongkan bila bayar penuh" />
-            <SubmitButton>Simpan</SubmitButton>
-          </ActionForm>
-        </Card>
+
       </div>
     </>
   );

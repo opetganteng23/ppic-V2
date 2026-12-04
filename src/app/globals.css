@@ -143,3 +143,6 @@ table td,
   background: linear-gradient(90deg, transparent, #2563eb, #f97316, transparent); background-size: 45% 100%; background-repeat: no-repeat;
   animation: nav-progress 0.9s linear infinite; }
 @keyframes nav-progress { from { background-position: -80% 0; } to { background-position: 180% 0; } }
+
+/* Area dashboard (ada menu samping): pakai lebar layar, tidak mengecil di tengah. */
+aside ~ div > main { max-width: 110rem; }

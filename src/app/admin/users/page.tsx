@@ -42,7 +42,23 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
   return (
     <>
       <PageHeader title="Pengguna" />
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="space-y-4">
+        <details className="group">
+          <summary className="inline-flex cursor-pointer list-none rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">+ Buat akun</summary>
+          <div className="mt-3 max-w-2xl">
+            <Card title="Buat akun (staf / pengguna)">
+          <ActionForm action={createUserAction} resetOnSuccess>
+            <Input name="fullName" label="Nama lengkap" required />
+            <Input name="username" label="Username" required />
+            <Input name="email" type="email" label="Email" required />
+            <Select name="role" label="Peran" options={ROLES.map((r) => ({ value: r, label: r }))} defaultValue="INSTRUCTOR" />
+            <Input name="password" type="password" label="Password awal" required hint="Min 10 karakter, huruf & angka" />
+            <SubmitButton>Buat akun</SubmitButton>
+          </ActionForm>
+        
+            </Card>
+          </div>
+        </details>
         <Card>
           <FilterBar
             base="/admin/users"
@@ -74,16 +90,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
           </ScrollTable>
           <Pager base="/admin/users" params={{ q, role: role ?? "", active: active ?? "", verified: verified ?? "", profile: profile ?? "", type: type ?? "", company, from, to }} page={page} size={size} total={total} />
         </Card>
-        <Card title="Buat akun (staf / pengguna)">
-          <ActionForm action={createUserAction} resetOnSuccess>
-            <Input name="fullName" label="Nama lengkap" required />
-            <Input name="username" label="Username" required />
-            <Input name="email" type="email" label="Email" required />
-            <Select name="role" label="Peran" options={ROLES.map((r) => ({ value: r, label: r }))} defaultValue="INSTRUCTOR" />
-            <Input name="password" type="password" label="Password awal" required hint="Min 10 karakter, huruf & angka" />
-            <SubmitButton>Buat akun</SubmitButton>
-          </ActionForm>
-        </Card>
+
       </div>
     </>
   );
