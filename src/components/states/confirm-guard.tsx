@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Konfirmasi sebelum setiap aksi: semua form yang menjalankan server action (simpan, setujui,
- * hapus, upload, bayar, logout, …) ditahan dulu dan diganti dialog "Yakin?".
+ * Konfirmasi sebelum aksi penting (hapus, tolak, setujui, bayar, pindah jadwal, logout, …):
+ * form server action tersebut ditahan dan diganti dialog "Yakin?". Form dengan `data-confirm` selalu ditahan.
  * - Pesan: atribut `data-confirm` pada form bila ada; selain itu dari teks tombol yang ditekan.
  * - Lewati: form dengan `data-no-confirm` (mis. login, OTP), form GET (filter/pencarian),
  *   dan form yang ditangani JS sendiri (chat).
@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from "react";
 type Pending = { form: HTMLFormElement; submitter: HTMLElement | null; title: string; message: string; danger: boolean };
 
 const DANGER_RE = /hapus|batal|tolak|keluar|logout|nonaktif|lepas|akhiri|void|hentikan/i;
+// Selain yang berbahaya: aksi menyangkut uang, persetujuan, atau jadwal. Simpan biasa langsung diproses.
+const IMPORTANT_RE = /setuju|sah|bayar|lunas|konfirmasi|terbitkan|reset|kirim booking|pindah|refund|ajukan|kunci/i;
 
 export function ConfirmGuard() {
   const [pending, setPending] = useState<Pending | null>(null);
@@ -34,11 +36,12 @@ export function ConfirmGuard() {
         form.querySelector('input[name^="$ACTION"]') !== null;
       if (!isServerAction || form.hasAttribute("data-no-confirm")) return;
 
+      const submitter = (e.submitter as HTMLElement | null) ?? null;
+      const label = (submitter?.textContent?.trim() || submitter?.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+      const custom = form.dataset.confirm;
+      if (!custom && !DANGER_RE.test(label) && !IMPORTANT_RE.test(label)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      const submitter = (e.submitter as HTMLElement | null) ?? null;
-      const label = (submitter?.textContent ?? "").replace(/\s+/g, " ").trim();
-      const custom = form.dataset.confirm;
       const danger = DANGER_RE.test(label) || DANGER_RE.test(custom ?? "");
       setPending({
         form,

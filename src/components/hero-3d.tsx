@@ -41,13 +41,8 @@ export function Hero3D({ className }: { className?: string }) {
     // Tunda globe sampai browser senggang supaya konten halaman tampil dulu.
     const idle = (cb: () => void) =>
       typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300);
-    idle(async () => {
-      const [THREE, topo, geo, landData] = await Promise.all([
-        import("three"),
-        import("topojson-client"),
-        import("d3-geo"),
-        import("world-atlas/land-110m.json"),
-      ]);
+    const init = async () => {
+      const [THREE, landData] = await Promise.all([import("three"), import("./land-points.json")]);
       if (disposed) return;
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       let renderer: InstanceType<typeof THREE.WebGLRenderer>;
@@ -95,21 +90,12 @@ export function Hero3D({ className }: { className?: string }) {
         globe.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridMat));
       }
 
-      // Benua: titik-titik pada grid luas-sama yang jatuh di daratan
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const topology = ((landData as any).default ?? landData) as any;
-      const land = topo.feature(topology, topology.objects.land);
+      // Benua: titik daratan sudah dihitung sebelumnya (scripts/gen-land-points.mjs), pasangan [lat, lon].
+      const latLon = landData.default as number[];
       const landPts: number[] = [];
-      const step = 2;
-      for (let lat = -84; lat <= 84; lat += step) {
-        const n = Math.max(1, Math.round((360 / step) * Math.cos((lat * Math.PI) / 180)));
-        for (let i = 0; i < n; i++) {
-          const lon = -180 + (i / n) * 360;
-          if (geo.geoContains(land, [lon, lat])) {
-            const v = toVec(lat, lon, R * 1.004);
-            landPts.push(v.x, v.y, v.z);
-          }
-        }
+      for (let i = 0; i < latLon.length; i += 2) {
+        const v = toVec(latLon[i], latLon[i + 1], R * 1.004);
+        landPts.push(v.x, v.y, v.z);
       }
       const landGeo = new THREE.BufferGeometry();
       landGeo.setAttribute("position", new THREE.Float32BufferAttribute(landPts, 3));
@@ -277,10 +263,18 @@ export function Hero3D({ className }: { className?: string }) {
         renderer.dispose();
         canvas.remove();
       };
+    };
+    // Globe hanya dimuat bila benar-benar terlihat (mis. disembunyikan di HP pada halaman login/daftar).
+    const starter = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      starter.disconnect();
+      idle(init);
     });
+    starter.observe(host);
 
     return () => {
       disposed = true;
+      starter.disconnect();
       cleanup();
     };
   }, []);

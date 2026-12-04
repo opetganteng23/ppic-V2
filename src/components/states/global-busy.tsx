@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { GlobeOverlay } from "./globe-loader";
 
 /**
- * Menampilkan overlay globe setiap kali aplikasi bekerja akibat aksi pengguna:
+ * Umpan balik saat aplikasi bekerja akibat aksi pengguna (overlay globe untuk aksi, garis progres untuk navigasi):
  * - server action (simpan/setujui/upload/bayar/logout) = request ber-header `Next-Action`
  * - navigasi RSC (pindah halaman, filter/pencarian) yang dipicu klik/submit pengguna
  * - unduh file laporan/invoice (link ke /api/reports, /api/invoices, /api/company-invoices)
@@ -25,6 +25,7 @@ function headerOf(init: RequestInit | undefined, input: RequestInfo | URL, name:
 
 export function GlobalBusy() {
   const [busy, setBusy] = useState<null | { label: string; sub?: string }>(null);
+  const [loadingNav, setLoadingNav] = useState(0);
   const inflight = useRef(0);
   const lastInteraction = useRef(0);
   const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -33,7 +34,7 @@ export function GlobalBusy() {
   useEffect(() => {
     const schedule = (label: string, sub?: string) => {
       if (showTimer.current) return;
-      showTimer.current = setTimeout(() => setBusy({ label, sub }), 250);
+      showTimer.current = setTimeout(() => setBusy({ label, sub }), 400);
     };
     const settle = () => {
       if (inflight.current > 0) return;
@@ -68,8 +69,17 @@ export function GlobalBusy() {
       const isAction = !!headerOf(init, input, "next-action");
       const isNav = !!headerOf(init, input, "rsc") && !headerOf(init, input, "next-router-prefetch") && Date.now() - lastInteraction.current < 1500;
       if (!isAction && !isNav) return origFetch(input, init);
+      if (!isAction) {
+        // Pindah halaman / filter: hanya garis progres, halaman tetap bisa diklik.
+        setLoadingNav((n) => n + 1);
+        try {
+          return await origFetch(input, init);
+        } finally {
+          setLoadingNav((n) => n - 1);
+        }
+      }
       inflight.current++;
-      schedule(isAction ? "Memproses…" : "Memuat…", isAction ? "Mohon tunggu, jangan tutup halaman" : undefined);
+      schedule("Memproses…", "Mohon tunggu, jangan tutup halaman");
       try {
         return await origFetch(input, init);
       } finally {
@@ -89,5 +99,10 @@ export function GlobalBusy() {
     };
   }, []);
 
-  return busy ? <GlobeOverlay label={busy.label} sub={busy.sub} /> : null;
+  return (
+    <>
+      {loadingNav > 0 && <div role="progressbar" aria-label="Memuat" className="nav-progress" />}
+      {busy && <GlobeOverlay label={busy.label} sub={busy.sub} />}
+    </>
+  );
 }
