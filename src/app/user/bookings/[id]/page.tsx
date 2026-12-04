@@ -74,7 +74,7 @@ export default async function BookingDetail({ params }: PageProps<"/user/booking
             {b.billedToCompany && b.payments.length === 0 ? (
               <p className="text-sm text-slate-600 dark:text-slate-400">
                 Ditagihkan ke {b.company?.name ?? "perusahaan"} lewat invoice perusahaan, tidak perlu bayar di depan.
-                {b.companyInvoice ? ` Masuk invoice ${b.companyInvoice.number} (${INVOICE_STATUS_LABEL[b.companyInvoice.status]}).` : " Belum diinvoice."}
+                {b.companyInvoice ? ` Masuk invoice ${b.companyInvoice.number} (${INVOICE_STATUS_LABEL[b.companyInvoice.status]}).` : " Belum diinvoice: terbit setelah sesi berlangsung (otomatis awal bulan), atau lebih awal bila diterbitkan Finance."}
               </p>
             ) : b.payments.length === 0 ? (
               <p className="text-sm text-slate-500">Tagihan akan muncul setelah booking disetujui.</p>

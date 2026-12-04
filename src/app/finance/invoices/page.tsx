@@ -5,8 +5,8 @@ import { Card, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { ActionForm, Input, SubmitButton } from "@/components/forms";
 import { InvoiceStatusBadge } from "@/components/company/invoice-view";
 import { isOverdue, unbilledWhere } from "@/lib/company-invoices";
-import { addDaysKey, fmtIdr, fmtShortDate, todayWib, wibToDate } from "@/lib/time";
-import { createInvoiceAction } from "./actions";
+import { fmtRange, addDaysKey, fmtIdr, fmtShortDate, todayWib, wibToDate } from "@/lib/time";
+import { createInvoiceAction, issueUpcomingInvoiceAction } from "./actions";
 
 import { dateRange, dayKey, FilterBar, pageParams, Pager, ScrollTable } from "@/components/filters";
 
@@ -44,6 +44,13 @@ export default async function CompanyInvoicesPage({ searchParams }: PageProps<"/
     prisma.companyInvoice.aggregate({ where: { status: { in: ["ISSUED", "PENDING_VALIDATION"] } }, _sum: { total: true }, _count: true }),
     prisma.companyInvoice.aggregate({ where: { status: { in: ["ISSUED", "PENDING_VALIDATION"] }, dueAt: { lt: now } }, _sum: { total: true }, _count: true }),
   ]);
+  // Sesi perusahaan yang belum berlangsung & belum diinvoice: bisa diterbitkan lebih awal satu per satu.
+  const upcoming = await prisma.booking.findMany({
+    where: { billedToCompany: true, companyInvoiceId: null, status: "CONFIRMED", startAt: { gte: wibToDate(today, "00:00") } },
+    select: { id: true, code: true, startAt: true, endAt: true, priceAmount: true, company: { select: { name: true } }, user: { select: { username: true, profile: { select: { fullName: true } } } } },
+    orderBy: { startAt: "asc" },
+    take: 100,
+  });
   const nameOf = new Map(companies.map((c) => [c.id, c]));
   const unbilledTotal = unbilled.reduce((s, u) => s + (u._sum.priceAmount ?? 0), 0);
   return (
@@ -78,6 +85,25 @@ export default async function CompanyInvoicesPage({ searchParams }: PageProps<"/
             );
           })}
         </Table>
+      </Card>
+      <Card title={`Sesi mendatang (${upcoming.length})`} className="mt-6">
+        <p className="mb-3 text-sm text-slate-600">Belum berlangsung, jadi tidak ikut invoice otomatis. Terbitkan di sini bila perusahaan perlu ditagih lebih awal.</p>
+        <ScrollTable head={["Booking", "Perusahaan", "Jadwal", "Jumlah", "Aksi"]} empty={upcoming.length === 0}>
+          {upcoming.map((b) => (
+            <tr key={b.id}>
+              <Td><Link href={`/admin/bookings/${b.id}`} className="text-brand-700 hover:underline">{b.code}</Link><div className="text-xs text-slate-500">{b.user.profile?.fullName ?? b.user.username}</div></Td>
+              <Td>{b.company?.name}</Td>
+              <Td>{fmtRange(b.startAt, b.endAt)}</Td>
+              <Td>{fmtIdr(b.priceAmount)}</Td>
+              <Td>
+                <ActionForm action={issueUpcomingInvoiceAction} confirm={`Terbitkan invoice untuk ${b.code} sebelum sesinya berlangsung?`}>
+                  <input type="hidden" name="bookingId" value={b.id} />
+                  <SubmitButton variant="secondary">Terbitkan sekarang</SubmitButton>
+                </ActionForm>
+              </Td>
+            </tr>
+          ))}
+        </ScrollTable>
       </Card>
       <Card title="Daftar invoice" className="mt-6">
         <FilterBar

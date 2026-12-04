@@ -92,7 +92,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
             {b.billedToCompany && (
               <p className="mb-2 text-sm">
                 Ditagihkan ke {b.company?.name} (invoice perusahaan).{" "}
-                {b.companyInvoice ? <Link href={`/finance/invoices/${b.companyInvoice.id}`} className="text-brand-700 hover:underline">{b.companyInvoice.number} · {INVOICE_STATUS_LABEL[b.companyInvoice.status]}</Link> : <span className="text-slate-500">Belum diinvoice.</span>}
+                {b.companyInvoice ? <Link href={`/finance/invoices/${b.companyInvoice.id}`} className="text-brand-700 hover:underline">{b.companyInvoice.number} · {INVOICE_STATUS_LABEL[b.companyInvoice.status]}</Link> : <span className="text-slate-500">Belum diinvoice: terbit setelah sesi berlangsung (otomatis awal bulan), atau lebih awal bila diterbitkan Finance.</span>}
               </p>
             )}
             {b.payments.length === 0 && !b.billedToCompany && <p className="text-sm text-slate-500">Belum ada tagihan.</p>}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertRole } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { fail, success, type ActionState } from "@/lib/form";
 import { createCompanyInvoice, InvoiceError, setTaxInvoiceNumber, settleInvoice, voidCompanyInvoice } from "@/lib/company-invoices";
 import { addDaysKey, wibToDate } from "@/lib/time";
@@ -63,4 +64,24 @@ export async function voidInvoiceAction(_: ActionState, fd: FormData): Promise<A
   revalidatePath(`/finance/invoices/${id}`);
   revalidatePath("/finance/invoices");
   return success("Invoice dibatalkan. Sesinya kembali ke daftar belum ditagih.");
+}
+
+/** Terbitkan invoice untuk satu sesi yang belum berlangsung (manual oleh finance). */
+export async function issueUpcomingInvoiceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await assertRole("FINANCE", "ADMIN");
+  const booking = await prisma.booking.findFirst({
+    where: { id: str(fd, "bookingId"), billedToCompany: true, companyInvoiceId: null, status: "CONFIRMED" },
+    select: { id: true, companyId: true },
+  });
+  if (!booking?.companyId) return fail("Sesi ini tidak bisa ditagih (sudah diinvoice atau tidak terkonfirmasi)");
+  let id: string;
+  try {
+    const inv = await createCompanyInvoice(me, booking.companyId, { bookingIds: [booking.id], note: "Diterbitkan sebelum sesi berlangsung" });
+    if (!inv) return fail("Sesi ini sudah tidak bisa ditagih");
+    id = inv.id;
+  } catch (e) {
+    return handle(e);
+  }
+  revalidatePath("/finance/invoices");
+  redirect(`/finance/invoices/${id}`);
 }
