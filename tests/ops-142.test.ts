@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { holdSeats, SlotConflictError } from "@/lib/reservations";
 import { assertOpen, covers, isOpenFor, openSlots, closeOpening, SlotClosedError, openingRanges, OpeningError } from "@/lib/openings";
 import { cancelGuestUse, createGuestUse, GuestConflictError, moveGuestUse } from "@/lib/guest-use";
-import { ActualHoursError, setActualHours } from "@/lib/actual-hours";
+import { ActualHoursError, actualHoursHistory, setActualHours } from "@/lib/actual-hours";
 import { BookingError, createBooking, moveBooking } from "@/lib/bookings";
 import { unitAvailability } from "@/lib/availability";
 import { buildOpsReport } from "@/lib/ops-report";
@@ -176,6 +176,11 @@ d("role 142", () => {
     await expect(setActualHours(actor(instructorId, "INSTRUCTOR"), { type: "booking", id: b.id }, a1)).rejects.toThrow(ActualHoursError);
     await prisma.instructorBlock.create({ data: { instructorId, bookingId: b.id, kind: "ASSIGNMENT", startAt: b.startAt, endAt: b.endAt } });
     await setActualHours(actor(instructorId, "INSTRUCTOR"), { type: "booking", id: b.id }, a1);
+    expect(await actualHoursHistory(actor(instructorId, "INSTRUCTOR"), { type: "booking", id: b.id })).toHaveLength(3);
+    // Penugasan dilepas/diganti: tidak bisa mengubah maupun melihat riwayat.
+    await prisma.instructorBlock.updateMany({ where: { instructorId, bookingId: b.id }, data: { releasedAt: new Date() } });
+    await expect(setActualHours(actor(instructorId, "INSTRUCTOR"), { type: "booking", id: b.id }, a2)).rejects.toThrow(ActualHoursError);
+    await expect(actualHoursHistory(actor(instructorId, "INSTRUCTOR"), { type: "booking", id: b.id })).rejects.toThrow(ActualHoursError);
     await expect(setActualHours(ops, { type: "booking", id: b.id }, { startAt: a1.endAt, endAt: a1.startAt })).rejects.toThrow(ActualHoursError);
     await expect(setActualHours(ops, { type: "booking", id: b.id }, { startAt: wibToDate(addDaysKey(DATE, 3), "08:00"), endAt: wibToDate(addDaysKey(DATE, 3), "09:00") })).rejects.toThrow(/terlalu jauh/);
     // Kembalikan ke jadwal

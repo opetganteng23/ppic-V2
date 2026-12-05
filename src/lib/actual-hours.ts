@@ -30,8 +30,8 @@ export function validateActual(scheduled: { startAt: Date; endAt: Date }, actual
 async function canEditBooking(actor: CurrentUser, bookingId: string) {
   if (actor.role === "ADMIN" || actor.role === "OPS142") return true;
   if (actor.role !== "INSTRUCTOR") return false;
-  // Instruktur: hanya sesi yang (pernah) ditugaskan kepadanya dan tidak ia tolak.
-  const blk = await prisma.instructorBlock.findFirst({ where: { bookingId, instructorId: actor.id, kind: "ASSIGNMENT", OR: [{ note: null }, { NOT: { note: { startsWith: "Ditolak" } } }] } });
+  // Instruktur: hanya sesi yang saat ini ditugaskan kepadanya (penugasan yang ditolak/dilepas/diganti tidak berlaku).
+  const blk = await prisma.instructorBlock.findFirst({ where: { bookingId, instructorId: actor.id, kind: "ASSIGNMENT", releasedAt: null } });
   return Boolean(blk);
 }
 
@@ -79,7 +79,9 @@ export async function setActualHours(actor: CurrentUser, target: ActualTarget, a
 }
 
 /** Riwayat perubahan jam aktual (dari audit log) untuk ditampilkan di detail. */
-export async function actualHoursHistory(target: ActualTarget) {
+export async function actualHoursHistory(actor: CurrentUser, target: ActualTarget) {
+  const allowed = target.type === "booking" ? await canEditBooking(actor, target.id) : actor.role === "ADMIN" || actor.role === "OPS142";
+  if (!allowed) throw new ActualHoursError("Anda tidak punya akses melihat riwayat jam aktual ini");
   return prisma.auditLog.findMany({
     where: { action: "ACTUAL_HOURS_UPDATED", targetType: target.type === "booking" ? "Booking" : "GuestUse", targetId: target.id },
     include: { actor: { select: { username: true, profile: { select: { fullName: true } } } } },

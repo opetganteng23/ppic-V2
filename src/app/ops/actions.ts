@@ -123,8 +123,8 @@ export async function setActualHoursAction(target: { type: "booking" | "guest"; 
 }
 
 export async function actualHistoryAction(target: { type: "booking" | "guest"; id: string }) {
-  await assertRole(...SCHEDULERS, "INSTRUCTOR");
-  const rows = await actualHoursHistory(target);
+  const me = await assertRole(...SCHEDULERS, "INSTRUCTOR");
+  const rows = await actualHoursHistory(me, target);
   return rows.map((r) => ({ at: r.createdAt.toISOString(), by: r.actor?.profile?.fullName ?? r.actor?.username ?? "sistem", message: r.message, metadata: r.metadata }));
 }
 
