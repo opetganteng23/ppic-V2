@@ -16,8 +16,7 @@ type Day = {
   dryFree: { from: string; to: string }[];
 };
 type Suggestion = { simulatorId: string; simulatorName: string; deviceType: string; date: string; session: Session; sessionLabel: string; free: number; instructor: { id: string; name: string } | null; kind: string; reason: string };
-type Assist = { key: string; reason: string; suggestions: Suggestion[] };
-type AutoMove = { fromLabel: string; reason: string; to: Suggestion; others: Suggestion[] };
+type Assist = { key: string; reason: string; code: string; suggestions: Suggestion[] };
 
 const SESSION_LABEL: Record<Session, string> = { MORNING: "Pagi 07:30–11:30", AFTERNOON: "Siang 11:45–15:45", FULL_DAY: "Satu hari 07:30–15:45" };
 /** Alasan sesi yang diminta tidak bisa dipakai, dalam kalimat. */
@@ -54,7 +53,6 @@ export function BookingForm(props: {
   const [people, setPeople] = useState(props.waitlist?.personCount ?? 1);
   const [loaded, setLoaded] = useState<{ key: string; days: Day[] } | null>(null);
   const [assist, setAssist] = useState<Assist | null>(null);
-  const [moved, setMoved] = useState<AutoMove | null>(null);
   const [from, setFrom] = useState(props.minDate);
 
   const [state, bookAction] = useActionState(createBookingAction, null);
@@ -99,29 +97,25 @@ export function BookingForm(props: {
     if (r.date < from || r.date > shift(from, 13)) setFrom(r.date < props.minDate ? props.minDate : r.date);
   }
 
-  // Asisten jadwal: sesi pilihan penuh/maintenance → otomatis pindah ke sesi kosong terdekat
-  // di jenis simulator yang sama (dengan instruktur bebas). Pilihan lain tetap ditampilkan.
+  // Asisten jadwal: sesi pilihan penuh/maintenance → pilihan user TIDAK diubah (supaya bisa masuk waitlist);
+  // sesi kosong terdekat di jenis simulator yang sama hanya ditawarkan di samping.
   useEffect(() => {
     if (!full || lease !== "WET" || !sim) return;
     let alive = true;
-    const fromLabel = `${dayLabel(date)}, ${SESSION_LABEL[session]}`;
+    const key = `${sim.id}|${date}|${session}|${people}`;
     fetch(`/api/schedule-assistant?simulatorId=${sim.id}&date=${date}&session=${session}&people=${people}&wet=1`)
       .then((r) => r.json())
       .then((j) => {
         if (!alive || !j.ok) return;
-        const list: Suggestion[] = j.suggestions;
-        if (list.length) {
-          setMoved({ fromLabel, reason: reasonText(j.requested), to: list[0], others: list.slice(1) });
-          pick(list[0]);
-        } else {
-          setAssist({ key: `${sim.id}|${date}|${session}|${people}`, reason: reasonText(j.requested), suggestions: [] });
-        }
+        setAssist({ key, reason: reasonText(j.requested), code: j.requested.reason, suggestions: j.suggestions });
       });
     return () => {
       alive = false;
     };
-  }, [full, lease, sim, date, session, people]); // eslint-disable-line react-hooks/exhaustive-deps
-  const assistNow = full && assist?.key === assistKey ? assist : null;
+  }, [full, lease, sim, date, session, people, wlState]);
+  const assistNow = full && lease === "WET" && assist?.key === assistKey ? assist : null;
+  // Antre hanya masuk akal untuk sesi yang sudah dibuka tetapi sedang terisi.
+  const canWait = assistNow?.code === "FULL" || assistNow?.code === "OTHER_MODE";
 
   const hours = lease === "DRY" ? Math.max(1, Math.round((toMin(endTime) - toMin(startTime)) / 60)) : 0;
   const estimate = lease === "WET" ? (program ? program.price * people : 0) : sim ? sim.dryRatePerHour * hours : 0;
@@ -285,14 +279,9 @@ export function BookingForm(props: {
           </div>
           {full && (
             <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-              {assistNow ? `Sesi ini ${assistNow.reason} dan belum ada jadwal kosong dalam 3 minggu ke depan. Silakan masuk waitlist.` : "Sesi ini penuh, mencari jadwal kosong terdekat…"}
-            </div>
-          )}
-          {!full && moved && moved.to.date === date && moved.to.session === session && moved.to.simulatorId === sim?.id && (
-            <div className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900 dark:bg-brand-950 dark:text-brand-200">
-              {moved.fromLabel} {moved.reason}, jadi jadwal otomatis dipindah ke slot kosong terdekat di {moved.to.simulatorName}:{" "}
-              <b>{dayLabel(moved.to.date)}, {SESSION_LABEL[moved.to.session]}</b>
-              {moved.to.instructor ? ` dengan instruktur ${moved.to.instructor.name}` : ""}. Pilihan lain ada di samping.
+              {!assistNow
+                ? "Sesi ini tidak tersedia, mencari jadwal kosong terdekat…"
+                : `Sesi ini ${assistNow.reason}. ${canWait ? "Anda bisa masuk waitlist untuk sesi ini (tombol di ringkasan)" : "Pilih jadwal lain"}${assistNow.suggestions.length ? `${canWait ? " atau pilih dari" : ", misalnya dari"} daftar jadwal kosong lainnya.` : ". Belum ada jadwal kosong lain dalam 3 minggu ke depan."}`}
             </div>
           )}
         </Step>
@@ -362,7 +351,7 @@ export function BookingForm(props: {
           {wlState?.ok && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{wlState.message}</p>}
           <div className="mt-4 space-y-2">
             {!full && <SubmitButton className="w-full">Kirim booking</SubmitButton>}
-            {full && lease === "WET" && (
+            {canWait && (
               <button formAction={waitAction} className="w-full rounded-lg border border-amber-400 px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50">
                 Masuk waitlist sesi ini
               </button>
@@ -370,16 +359,15 @@ export function BookingForm(props: {
           </div>
           <p className="mt-3 text-xs text-slate-500">Jadwal langsung ditahan untuk Anda. Bila dokumen sudah diverifikasi, Anda bisa langsung membayar.</p>
         </div>
-        {lease === "WET" && moved && moved.others.length > 0 && (
+        {assistNow && assistNow.suggestions.length > 0 && (
           <div className="rounded-xl border border-brand-200 bg-white p-5 dark:border-brand-900 dark:bg-slate-900">
             <h3 className="mb-1 font-semibold">Jadwal kosong lainnya</h3>
             <p className="mb-2 text-xs text-slate-500">Jenis simulator sama, instruktur tersedia.</p>
             <ul className="space-y-1 text-sm">
-              {[moved.to, ...moved.others].map((r) => {
-                const current = r.date === date && r.session === session && r.simulatorId === sim?.id;
+              {assistNow.suggestions.map((r) => {
                 return (
                   <li key={r.simulatorId + r.date + r.session}>
-                    <button type="button" className={cn("w-full rounded px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800", current && "ring-2 ring-brand-600")} onClick={() => pick(r)}>
+                    <button type="button" className="w-full rounded px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800" onClick={() => pick(r)}>
                       <div className="font-medium">
                         {dayLabel(r.date)} · {SESSION_LABEL[r.session].split(" ")[0]} · {r.simulatorName}
                       </div>

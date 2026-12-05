@@ -150,7 +150,7 @@ export async function createBookingAction(_: ActionState, fd: FormData): Promise
     id = b.id;
     if (d.waitlistId) await prisma.waitlistEntry.updateMany({ where: { id: d.waitlistId, userId: ownerId }, data: { status: "BOOKED" } });
   } catch (e) {
-    if (e instanceof SlotConflictError) return fail("Slot ini sudah penuh. Pilih jadwal lain atau masuk waitlist.", { session: ["Penuh"] });
+    if (e instanceof SlotConflictError) return fail(d.leaseType === "DRY" ? "Jam ini tidak tersedia. Pilih jam atau tanggal lain." : "Sesi ini sudah penuh. Pilih jadwal lain atau masuk waitlist.", { session: ["Penuh"] });
     return domainError(e);
   }
   redirect(`/user/bookings/${id}`);
