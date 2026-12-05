@@ -5,6 +5,7 @@ import { Alert, Card, PageHeader, StatusBadge, Td } from "@/components/ui";
 import { ActionForm, Input, Select, SubmitButton } from "@/components/forms";
 import { dateRange, dayKey, FilterBar, oneOf, pageParams, Pager, ScrollTable } from "@/components/filters";
 import { fmtDateTime } from "@/lib/time";
+import { isSuperAdmin } from "@/lib/log-gate";
 import type { Prisma, Role } from "@/generated/prisma/client";
 import { createUserAction } from "../actions";
 
@@ -79,7 +80,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
               <tr key={u.id} className={u.isActive ? "" : "opacity-50"}>
                 <Td><Link href={`/admin/users/${u.id}`} className="font-medium text-brand-700 hover:underline">{u.profile?.fullName ?? u.username}</Link><div className="text-xs text-slate-500">@{u.username}{u.company ? ` · ${u.company.name}` : ""}</div></Td>
                 <Td>{u.email}{!u.emailVerifiedAt && <div className="text-xs text-amber-600">belum verifikasi</div>}</Td>
-                <Td>{u.role}</Td>
+                <Td>{isSuperAdmin(u) ? "SUPER ADMIN" : u.role}</Td>
                 <Td>{u.profile && <StatusBadge status={u.profile.status} />}</Td>
                 <Td>{fmtDateTime(u.lastLoginAt)}</Td>
                 <Td><Link href={`/admin/users/${u.id}`} className="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">Kelola</Link></Td>

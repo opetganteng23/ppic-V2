@@ -15,6 +15,8 @@ import { assignToBooking, unassignFromBooking } from "@/lib/instructors";
 import { DiscountError } from "@/lib/discounts";
 import { hashPassword, passwordSchema } from "@/lib/password";
 import { userHistory } from "@/lib/user-history";
+import { isReservedEmail, isShielded, SHIELDED_MESSAGE } from "@/lib/super-admin";
+import { isSuperAdmin } from "@/lib/log-gate";
 import { sessionRange, wibToDate, type WetSession } from "@/lib/time";
 import { applySuggestion, relocateBookings } from "@/lib/scheduling-assistant";
 
@@ -160,6 +162,8 @@ export async function reviewProfileAction(_: ActionState, fd: FormData): Promise
   const approve = str(fd, "decision") === "APPROVED";
   const note = str(fd, "note");
   if (!approve && note.length < 5) return fail("Tulis alasan penolakan");
+  const target = await prisma.profile.findUnique({ where: { id }, select: { userId: true } });
+  if (target && (await isShielded(me, target.userId))) return fail(SHIELDED_MESSAGE);
   const p = await prisma.profile.update({ where: { id }, data: { status: approve ? "APPROVED" : "REJECTED", reviewedById: me.id, reviewedAt: new Date(), reviewNote: note || null } });
   await audit({ actor: me, action: approve ? "PROFILE_APPROVED" : "PROFILE_REJECTED", targetType: "Profile", targetId: id, message: note });
   await notify({ userId: p.userId, kind: "verification", link: "/user/profile", title: approve ? "Profil Anda terverifikasi" : "Profil Anda perlu diperbaiki", body: approve ? "Booking berikutnya bisa langsung dibayar." : `Catatan admin: ${note}` });
@@ -174,6 +178,8 @@ export async function reviewDocumentAction(_: ActionState, fd: FormData): Promis
   const note = str(fd, "note");
   if (!approve && note.length < 5) return fail("Tulis alasan penolakan");
   const expiresAt = str(fd, "expiresAt");
+  const target = await prisma.document.findUnique({ where: { id }, select: { profile: { select: { userId: true } } } });
+  if (target && (await isShielded(me, target.profile.userId))) return fail(SHIELDED_MESSAGE);
   const doc = await prisma.document.update({
     where: { id },
     // Admin bisa mengoreksi tanggal kedaluwarsa sesuai dokumen asli.
@@ -200,6 +206,7 @@ export async function createUserAction(_: ActionState, fd: FormData): Promise<Ac
   const parsed = staffSchema.safeParse(formObject(fd));
   if (!parsed.success) return zodFail(parsed.error);
   const d = parsed.data;
+  if (isReservedEmail(d.email) && !isSuperAdmin(me)) return fail(SHIELDED_MESSAGE, { email: ["Email khusus super admin"] });
   if (await prisma.user.findFirst({ where: { OR: [{ username: d.username }, { email: d.email }] } })) return fail("Username atau email sudah terdaftar");
   const u = await prisma.user.create({
     data: { username: d.username, email: d.email, role: d.role, emailVerifiedAt: new Date(), passwordHash: await hashPassword(d.password), profile: { create: { fullName: d.fullName, status: d.role === "USER" ? "PENDING" : "APPROVED" } } },
@@ -218,7 +225,9 @@ export async function updateUserAction(_: ActionState, fd: FormData): Promise<Ac
   const companyId = str(fd, "companyId") || null;
   const companyRole = companyId ? ((str(fd, "companyRole") || "MEMBER") as "MANAGER" | "MEMBER") : null;
   if (id === me.id && (role !== "ADMIN" || !isActive)) return fail("Anda tidak bisa menurunkan peran atau menonaktifkan akun sendiri");
+  if (await isShielded(me, id)) return fail(SHIELDED_MESSAGE);
   const before = await prisma.user.findUniqueOrThrow({ where: { id } });
+  if (isSuperAdmin(before) && role !== "ADMIN") return fail("Peran akun super admin harus tetap ADMIN");
   // Instruktur yang masih punya tugas mendatang tidak boleh kehilangan peran/akses sebelum tugasnya dilepas.
   if (before.role === "INSTRUCTOR" && (role !== "INSTRUCTOR" || !isActive)) {
     const upcoming = await prisma.instructorBlock.count({ where: { instructorId: id, bookingId: { not: null }, releasedAt: null, endAt: { gt: new Date() } } });
@@ -249,6 +258,8 @@ export async function updateUserIdentityAction(_: ActionState, fd: FormData): Pr
   const d = parsed.data;
   const before = await prisma.user.findUnique({ where: { id: d.userId }, include: { profile: true } });
   if (!before) return fail("Pengguna tidak ditemukan");
+  if (await isShielded(me, d.userId)) return fail(SHIELDED_MESSAGE);
+  if (isReservedEmail(d.email) && !isSuperAdmin(me)) return fail(SHIELDED_MESSAGE, { email: ["Email khusus super admin"] });
   const taken = await prisma.user.findFirst({ where: { id: { not: d.userId }, OR: [{ username: d.username }, { email: d.email }] }, select: { username: true } });
   if (taken) return fail("Akun lain sudah memakai data ini", taken.username === d.username ? { username: ["Username sudah dipakai"] } : { email: ["Email sudah terdaftar"] });
   const emailChanged = before.email !== d.email;
@@ -279,6 +290,7 @@ export async function adminResetPasswordAction(_: ActionState, fd: FormData): Pr
   const me = await assertRole("ADMIN");
   const id = str(fd, "userId");
   if (id === me.id) return fail("Untuk akun sendiri, ganti password lewat menu Akun");
+  if (await isShielded(me, id)) return fail(SHIELDED_MESSAGE);
   const parsed = passwordSchema.safeParse(String(fd.get("password") ?? ""));
   if (!parsed.success) return fail("Periksa password baru", { password: [parsed.error.issues[0].message] });
   if (!(await prisma.user.findUnique({ where: { id }, select: { id: true } }))) return fail("Pengguna tidak ditemukan");
@@ -295,6 +307,7 @@ export async function deleteUserAction(_: ActionState, fd: FormData): Promise<Ac
   const me = await assertRole("ADMIN");
   const id = str(fd, "userId");
   if (id === me.id) return fail("Anda tidak bisa menghapus akun sendiri");
+  if (await isShielded(me, id)) return fail(SHIELDED_MESSAGE);
   const u = await prisma.user.findUnique({ where: { id }, include: { profile: { include: { documents: { select: { storageKey: true } } } } } });
   if (!u) return fail("Pengguna tidak ditemukan");
   if (str(fd, "confirmUsername").toLowerCase() !== u.username.toLowerCase()) return fail("Username konfirmasi tidak cocok", { confirmUsername: [`Ketik ${u.username}`] });

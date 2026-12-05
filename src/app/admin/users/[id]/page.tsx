@@ -9,6 +9,8 @@ import { STATUS_LABEL } from "@/lib/bookings";
 import { fmtDateTime, fmtRange, fmtShortDate } from "@/lib/time";
 import { adminResetPasswordAction, deleteUserAction, updateUserAction, updateUserIdentityAction } from "../../actions";
 import { userHistory } from "@/lib/user-history";
+import { isShielded, SHIELDED_MESSAGE } from "@/lib/super-admin";
+import { isSuperAdmin } from "@/lib/log-gate";
 import { WorkPatternForm } from "@/components/instructor/work-pattern-form";
 
 export const metadata = { title: "Detail pengguna" };
@@ -24,10 +26,11 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
   ]);
   const p = u.profile;
   const isSelf = u.id === me.id;
-  const history = isSelf ? [] : await userHistory(u.id);
+  const shielded = await isShielded(me, u.id);
+  const history = isSelf || shielded ? [] : await userHistory(u.id);
   return (
     <>
-      <PageHeader title={p?.fullName ?? u.username} subtitle={`${u.email} · @${u.username}`} actions={p && <StatusBadge status={p.status} />} />
+      <PageHeader title={p?.fullName ?? u.username} subtitle={`${u.email} · @${u.username}${isSuperAdmin(u) ? " · Super admin" : ""}`} actions={p && <StatusBadge status={p.status} />} />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Card title="Profil">
@@ -60,6 +63,12 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
           </Card>
         </div>
         <div className="space-y-6">
+        {shielded ? (
+          <Card title="Akun terlindungi">
+            <p className="text-sm text-slate-600 dark:text-slate-300">{SHIELDED_MESSAGE}</p>
+          </Card>
+        ) : (
+          <>
         <Card title="Edit data">
           <ActionForm action={updateUserIdentityAction}>
             <input type="hidden" name="userId" value={u.id} />
@@ -102,6 +111,8 @@ export default async function UserDetail({ params }: PageProps<"/admin/users/[id
                 </ActionForm>
               )}
             </Card>
+          </>
+        )}
           </>
         )}
         {u.role === "INSTRUCTOR" && (
