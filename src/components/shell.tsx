@@ -27,6 +27,7 @@ export const NAV: Record<string, NavItem[]> = {
   ADMIN: [
     { href: "/admin", label: "Dashboard" },
     { href: "/admin/bookings", label: "Booking" },
+    { href: "/admin/waitlist", label: "Waitlist" },
     { href: "/admin/chat", label: "Chat" },
     { href: "/admin/schedule", label: "Jadwal" },
     { href: "/ops", label: "Kalender 142" },
