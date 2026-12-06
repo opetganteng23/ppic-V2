@@ -196,12 +196,12 @@ export async function buildReportPptx(r: Report) {
   // 9. Simulator
   {
     const s = slide("Utilisasi simulator", `Kapasitas ${r.days} hari × 8 jam operasional per unit`);
-    if (r.simulators.length) {
-      s.addChart(p.ChartType.bar, [{ name: "Utilisasi (%)", labels: [...r.simulators].reverse().map((x) => x.name), values: [...r.simulators].reverse().map((x) => Math.round(x.utilization * 10) / 10) }], {
+    if (r.units.length) {
+      s.addChart(p.ChartType.bar, [{ name: "Utilisasi (%)", labels: [...r.units].reverse().map((x) => x.name), values: [...r.units].reverse().map((x) => Math.round(x.utilization * 10) / 10) }], {
         x: 0.5, y: 1.3, w: 5.6, h: 5.5, barDir: "bar", chartColors: [C.blue], showValue: true, dataLabelFormatCode: '0.0"%"', dataLabelFontSize: 10, dataLabelPosition: "outEnd",
         valAxisMinVal: 0, valAxisMaxVal: 100, valAxisHidden: true, valGridLine: { style: "none" }, catAxisLabelFontSize: 10, showLegend: false, showTitle: true, title: "Utilisasi per unit", titleFontSize: 12, titleColor: C.navy, titleFontFace: FONT,
       });
-      tbl(s, ["Simulator", "Sesi", "Jam", "Downtime", "Nilai"], r.simulators.map((x) => [x.name, ID(x.sessions), `${ID(x.used, 1)}/${x.capacity}`, `${ID(x.downtime, 1)} j`, RPc(x.value)]), { x: 6.4, y: 1.4, w: 6.43, colW: [2.2, 0.7, 1.2, 1.05, 1.28], align: ["left", "right", "right", "right", "right"], fontSize: 9.5 });
+      tbl(s, ["Unit (mode)", "Sesi", "Jam", "Downtime", "Nilai"], r.units.map((x) => [`${x.name} (${x.modes})`, ID(x.sessions), `${ID(x.used, 1)}/${x.capacity}`, `${ID(x.downtime, 1)} j`, RPc(x.value)]), { x: 6.4, y: 1.4, w: 6.43, colW: [2.2, 0.7, 1.2, 1.05, 1.28], align: ["left", "right", "right", "right", "right"], fontSize: 9.5 });
       const sess = r.bySession.map((x) => `${x.label}: ${x.sessions}`).join(" · ");
       const busiest = [...r.byWeekday].sort((a, b) => b.sessions - a.sessions)[0];
       T(s, [{ text: "Pola pemakaian: ", options: { bold: true } }, { text: `${sess || "-"}${busiest?.sessions ? `. Hari tersibuk ${busiest.label} (${busiest.sessions} sesi).` : ""}` }], { x: 6.4, y: 5.9, w: 6.43, h: 0.8, fontSize: 11 });

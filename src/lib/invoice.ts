@@ -76,9 +76,14 @@ export async function renderInvoicePdf(paymentId: string) {
     if (PPN > 0) rows.push([`  DPP`, fmtIdr(dpp)], [`  PPN ${PPN}% (termasuk)`, fmtIdr(total - dpp)]);
   }
   rows.push([`${KIND[p.kind]} — tagihan ini`, fmtIdr(p.amount), true]);
+  // Label & nominal tidak boleh bertumpuk: label mulai lebih ke kiri, dan bila tetap tidak muat,
+  // nominal turun ke baris berikutnya.
   for (const [k, v, strong] of rows) {
-    text(k, 330, 10, strong ? bold : font);
-    right(v, 539, 10, strong ? bold : font);
+    const f = strong ? bold : font;
+    const labelX = 260;
+    text(k, labelX, 10, f);
+    if (labelX + f.widthOfTextAtSize(k, 10) > 539 - f.widthOfTextAtSize(v, 10) - 12) y -= 13;
+    right(v, 539, 10, f);
     y -= 16;
   }
   y -= 20;

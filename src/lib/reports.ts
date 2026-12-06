@@ -104,7 +104,7 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
     prisma.payment.findMany({ where: { OR: [{ status: "UNPAID", expiresAt: { gt: now } }, { status: "PENDING_VALIDATION" }], booking: bw }, include: { booking: { include } }, orderBy: { createdAt: "asc" } }),
     prisma.payment.findMany({ where: { status: "EXPIRED", expiresAt: { gte: start, lt: end }, booking: bw }, select: { amount: true } }),
     prisma.refund.findMany({ where: { createdAt: { gte: start, lt: end }, payment: { booking: bw } }, include: { payment: { include: { booking: { include } } } }, orderBy: { createdAt: "asc" } }),
-    prisma.simulator.findMany({ where: { isActive: true, ...simWhere }, orderBy: [{ category: "asc" }, { deviceType: "asc" }, { name: "asc" }] }),
+    prisma.simulator.findMany({ where: { isActive: true, ...simWhere }, include: { unit: { select: { name: true, code: true } } }, orderBy: [{ category: "asc" }, { deviceType: "asc" }, { name: "asc" }] }),
     prisma.reservation.findMany({ where: { kind: "MAINTENANCE", releasedAt: null, startAt: { lt: end }, endAt: { gt: start }, simulator: simWhere }, select: { unitId: true, startAt: true, endAt: true, note: true } }),
     prisma.instructorBlock.findMany({
       where: { kind: "ASSIGNMENT", releasedAt: null, startAt: { gte: start, lt: end }, booking: { AND: [bw, { status: { in: [...ACTIVE] } }] } },
@@ -154,7 +154,9 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
   const tax = active.reduce((acc, b) => { const t = taxSplit(value(b), b.taxPercent, b.taxIncluded); acc.dpp += t.dpp; acc.ppn += t.ppn; return acc; }, { dpp: 0, ppn: 0 });
   const cashIn = cashPayments.reduce((s, p) => s + p.amount, 0) + invCash;
   const simHours = active.reduce((s, b) => s + hoursOf(b), 0);
-  const capacity = sims.length * days * OPS_HOURS_PER_DAY;
+  // Kapasitas dihitung per UNIT FISIK (FFS & FTD hanya mode di unit yang sama, tidak bisa jalan bersamaan).
+  const unitIds = [...new Set(sims.map((s) => s.unitId))];
+  const capacity = unitIds.length * days * OPS_HOURS_PER_DAY;
   const outstanding = openPayments.reduce((s, p) => s + p.amount, 0) + openInvoices.reduce((s, i) => s + invAmount(i), 0);
   const unbilled = unbilledBookings.reduce((s, b) => s + (b.priceAmount ?? 0), 0);
   const refundPaid = refunds.filter((r) => r.status === "PAID").reduce((s, r) => s + r.amount, 0);
@@ -209,6 +211,8 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
   const trendMap = new Map(buckets.map((k) => [k, { key: k, label: bucketLabel(k), value: 0, cash: 0, sessions: 0, hours: 0 }]));
   for (const b of active) { const t = trendMap.get(bucketOf(b.startAt)); if (t) { t.value += value(b); t.sessions++; t.hours += hoursOf(b); } }
   for (const p of cashPayments) { const t = p.paidAt && trendMap.get(bucketOf(p.paidAt)); if (t) t.cash += p.amount; }
+  // Pelunasan invoice perusahaan juga kas masuk (sama dengan kartu "Kas masuk").
+  for (const i of paidInvoices) { const t = i.paidAt && trendMap.get(bucketOf(i.paidAt)); if (t) t.cash += invAmount(i); }
   const trend = { granularity: monthly ? ("month" as const) : ("day" as const), points: [...trendMap.values()] };
 
   // ─── Komposisi pendapatan ───
@@ -318,16 +322,35 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
     const list = active.filter((b) => b.simulatorId === s.id);
     const guest = guestUses.filter((g) => g.simulatorId === s.id).reduce((h, g) => h + hoursOf(g), 0);
     const used = list.reduce((h, b) => h + hoursOf(b), 0) + guest;
-    // Kapasitas = jam operasional unit fisik; FFS & FTD berbagi unit, jadi persentase per mode
-    // adalah porsi mode itu dari kapasitas unit (jumlah FFS + FTD = utilisasi unit).
+    // Per mode (FFS/FTD): kapasitas milik unit fisiknya (dipakai bersama), jadi "share" = porsi mode
+    // ini dari kapasitas unit. Jangan dijumlahkan; total kapasitas ada di `units`.
+    const unitCap = days * OPS_HOURS_PER_DAY;
+    return { id: s.id, unitId: s.unitId, unitName: s.unit.name, name: s.name, category: s.category, device: s.deviceType, sessions: list.length, used, guest, share: unitCap ? (used / unitCap) * 100 : 0, value: list.reduce((x, b) => x + value(b), 0) };
+  });
+  const units = unitIds.map((uid) => {
+    const modes = simulators.filter((m) => m.unitId === uid);
     const cap = days * OPS_HOURS_PER_DAY;
-    const down = Math.min(downtime.get(s.unitId) ?? 0, cap);
-    return { id: s.id, name: s.name, category: s.category, device: s.deviceType, sessions: list.length, used, guest, capacity: cap, downtime: down, utilization: cap ? (used / cap) * 100 : 0, availableUtil: cap - down > 0 ? (used / (cap - down)) * 100 : 0, value: list.reduce((x, b) => x + value(b), 0) };
+    const used = modes.reduce((h, m) => h + m.used, 0);
+    const down = Math.min(downtime.get(uid) ?? 0, cap);
+    return {
+      id: uid,
+      name: modes[0].unitName,
+      category: modes[0].category,
+      modes: modes.map((m) => m.device).join(" + "),
+      sessions: modes.reduce((n, m) => n + m.sessions, 0),
+      used,
+      guest: modes.reduce((h, m) => h + m.guest, 0),
+      capacity: cap,
+      downtime: down,
+      utilization: cap ? (used / cap) * 100 : 0,
+      availableUtil: cap - down > 0 ? (used / (cap - down)) * 100 : 0,
+      value: modes.reduce((x, m) => x + m.value, 0),
+    };
   });
   const bySession = group(active, (b) => { const k = sessionOf(b.startAt, b.endAt) ?? "OTHER"; return [k, SESSION_LABEL[k]]; }, v);
   const byWeekday = [1, 2, 3, 4, 5, 6, 0].map((d) => {
     const list = active.filter((b) => wib(b.startAt).getUTCDay() === d);
-    return { key: String(d), label: DAY_NAMES[d], sessions: list.length, hours: list.reduce((h, b) => h + hoursOf(b), 0), value: list.reduce((x, b) => x + value(b), 0), persons: 0 };
+    return { key: String(d), label: DAY_NAMES[d], sessions: list.length, hours: list.reduce((h, b) => h + hoursOf(b), 0), value: list.reduce((x, b) => x + value(b), 0), persons: list.reduce((n, b) => n + b.personCount, 0) };
   });
 
   // ─── Instruktur ───
@@ -357,11 +380,11 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
   if (kpi.change.serviceValue != null) notes.push(`Nilai layanan ${kpi.change.serviceValue >= 0 ? "naik" : "turun"} ${pct(Math.abs(kpi.change.serviceValue))} dibanding periode sebelumnya (${idr(prev.serviceValue)} → ${idr(serviceValue)}).`);
   if (bySegment[0] && serviceValue) notes.push(`${bySegment[0].label} menyumbang ${pct((bySegment[0].value / serviceValue) * 100)} nilai layanan (${bySegment[0].sessions} sesi).`);
   if (customers[0]) notes.push(`Pelanggan terbesar: ${customers[0].label} dengan ${idr(customers[0].value)} dari ${customers[0].sessions} sesi.`);
-  const topSim = [...simulators].sort((a, b) => b.utilization - a.utilization)[0];
+  const topSim = [...units].sort((a, b) => b.utilization - a.utilization)[0];
   if (topSim) notes.push(`Utilisasi tertinggi ${topSim.name} (${pct(topSim.utilization)}); rata-rata semua unit ${pct(kpi.utilization)}.`);
-  const lowSim = simulators.filter((s) => s.utilization < 20);
+  const lowSim = units.filter((s) => s.utilization < 20);
   if (lowSim.length) notes.push(`${lowSim.length} unit di bawah 20% utilisasi: ${lowSim.map((s) => s.name).join(", ")}. Pertimbangkan promosi atau paket dry lease.`);
-  const totalDown = simulators.reduce((s, x) => s + x.downtime, 0);
+  const totalDown = units.reduce((s, x) => s + x.downtime, 0);
   if (totalDown) notes.push(`Downtime maintenance ${Math.round(totalDown)} jam operasional di periode ini.`);
   if (outstanding) notes.push(`Piutang berjalan ${idr(outstanding)} dari ${receivables.length} tagihan (${openInvoices.length} invoice perusahaan); ${agingBuckets[1].count + agingBuckets[2].count + agingBuckets[3].count} sudah lewat jatuh tempo, ${agingBuckets[2].count + agingBuckets[3].count} di antaranya lebih dari 30 hari.`);
   if (unbilled) notes.push(`${unbilledBookings.length} sesi perusahaan senilai ${idr(unbilled)} sudah berjalan tetapi belum diinvoice.`);
@@ -400,13 +423,14 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
     refundRows,
     cancelReasons,
     simulators,
+    units,
     bySession,
     byWeekday,
     instructors,
     wetWithoutInstructor,
     notes,
     companies,
-    raw: { bookings, cashPayments },
+    raw: { bookings, cashPayments, paidInvoices },
   };
 }
 

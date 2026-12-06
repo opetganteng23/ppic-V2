@@ -8,7 +8,7 @@ import { checkDocs } from "./documents";
 import { requiredDocs } from "./doc-settings";
 import { applyTax, getBusinessSettings } from "./settings";
 import { RULES } from "./config";
-import { addDaysKey, dayDiff, fmtRange, todayWib, wibDateKey } from "./time";
+import { addDaysKey, dayDiff, fmtIdr, fmtRange, todayWib, wibDateKey } from "./time";
 import { notify, notifyRole } from "./notify";
 import { audit } from "./audit";
 import type { CurrentUser } from "./auth";
@@ -268,7 +268,19 @@ export async function cancelBooking(actor: CurrentUser, bookingId: string, reaso
     if (!b.companyInvoiceId) {
       await prisma.booking.update({ where: { id: b.id }, data: { priceAmount: fee } });
     } else {
-      await notifyRole(["FINANCE"], { kind: "invoice", link: `/finance/invoices/${b.companyInvoiceId}`, title: `Sesi ${b.code} dibatalkan setelah diinvoice`, body: `Biaya pembatalan ${fee.toLocaleString("id-ID")} (${100 - pct}%). Batalkan & terbitkan ulang invoice bila perlu.` });
+      // Sudah diinvoice: nilai baris invoice ikut kebijakan pembatalan (bukan harga penuh).
+      const { adjustInvoiceForCancellation } = await import("./company-invoices");
+      const adj = await adjustInvoiceForCancellation(actor, b.id, fee);
+      const feeText = `Biaya pembatalan ${fmtIdr(fee)} (${100 - pct}%).`;
+      const body =
+        adj.kind === "ADJUSTED"
+          ? `${feeText} Total invoice ${adj.number} disesuaikan otomatis dari ${fmtIdr(adj.oldTotal)} menjadi ${fmtIdr(adj.newTotal)}.${adj.status === "PENDING_VALIDATION" ? " Bukti bayar yang sudah diunggah dibuat untuk total lama, mohon dicek." : ""}`
+          : adj.kind === "VOIDED"
+            ? `${feeText} Invoice ${adj.number} tidak berisi sesi lagi sehingga otomatis dibatalkan.`
+            : adj.kind === "UNCHANGED" && adj.credit > 0
+              ? `${feeText} Invoice sudah lunas: kelebihan bayar ${fmtIdr(adj.credit)} perlu dikembalikan/dikreditkan ke perusahaan.`
+              : feeText;
+      await notifyRole(["FINANCE"], { kind: "invoice", link: `/finance/invoices/${b.companyInvoiceId}`, title: `Sesi ${b.code} dibatalkan setelah diinvoice`, body });
     }
     await audit({ actor, action: "BOOKING_CANCEL_FEE", targetType: "Booking", targetId: b.id, metadata: { hargaAwal: b.priceAmount, biayaBatal: fee, persenRefund: pct } });
     await notify({ userId: b.userId, kind: "booking", link: `/user/bookings/${b.id}`, title: `Booking ${b.code} dibatalkan`, body: `Alasan: ${reason}${fee ? `\nBiaya pembatalan ${fee.toLocaleString("id-ID")} ditagihkan ke perusahaan.` : ""}` });
@@ -300,6 +312,16 @@ export async function completeBooking(actor: CurrentUser, bookingId: string) {
 }
 
 export { releaseExpiredHolds, SlotConflictError };
+
+/** Pindah jadwal harus mempertahankan durasi booking (dasar harga & tagihan). */
+export function assertSameDuration(current: { startAt: Date; endAt: Date }, next: { startAt: Date; endAt: Date }) {
+  const before = current.endAt.getTime() - current.startAt.getTime();
+  const after = next.endAt.getTime() - next.startAt.getTime();
+  if (before !== after) {
+    const h = (ms: number) => `${Math.floor(ms / 3_600_000)} jam${ms % 3_600_000 ? ` ${Math.round((ms % 3_600_000) / 60_000)} menit` : ""}`;
+    throw new BookingError(`Durasi jadwal baru (${h(after)}) harus sama dengan durasi booking (${h(before)}) karena harga dihitung dari durasi. Untuk mengubah durasi, batalkan lalu buat booking baru.`);
+  }
+}
 
 /** Staf penjadwalan: admin & petugas 142 (boleh memindah jadwal kapan saja). */
 export const isScheduler = (role: string) => role === "ADMIN" || role === "OPS142";
@@ -336,6 +358,9 @@ export async function moveBooking(actor: CurrentUser, bookingId: string, range: 
   if (range.startAt.getTime() === b.startAt.getTime() && range.endAt.getTime() === b.endAt.getTime() && (!simulatorId || simulatorId === b.simulatorId)) {
     throw new BookingError("Jadwal baru sama dengan jadwal sekarang");
   }
+  // Harga & tagihan dihitung dari durasi/sesi, jadi pindah jadwal tidak boleh mengubah durasi
+  // (dry 2 jam tetap 2 jam, sesi pagi tidak berubah jadi satu hari). Ubah durasi = batal & booking baru.
+  assertSameDuration(b, range);
 
   const { rescheduleBooking } = await import("./reservations");
   const old = { startAt: b.startAt, endAt: b.endAt, simulatorId: b.simulatorId };

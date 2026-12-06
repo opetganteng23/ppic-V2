@@ -5,7 +5,7 @@ import { INVOICE_STATUS_LABEL } from "@/lib/company-invoices";
 import { requireRole } from "@/lib/auth";
 import { ACTIVE_STATUSES, STATUS_LABEL } from "@/lib/bookings";
 import { availableInstructors } from "@/lib/instructors";
-import { suggestSchedule } from "@/lib/scheduling-assistant";
+import { suggestForBooking } from "@/lib/scheduling-assistant";
 import { getBusinessSettings } from "@/lib/settings";
 import { checkDocs, DOC_LABEL } from "@/lib/documents";
 import { requiredDocs } from "@/lib/doc-settings";
@@ -41,10 +41,8 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
   // Pindah jadwal tetap di unit & mode yang sama (FFS tidak pernah diganti FTD).
   const sims = await prisma.simulator.findMany({ where: { isActive: true, unitId: b.simulator.unitId, deviceType: b.simulator.deviceType } });
   const settings = await getBusinessSettings();
-  const curSession = sessionOf(b.startAt, b.endAt);
-  const assist = active && curSession && b.startAt > new Date()
-    ? await suggestSchedule({ simulatorId: b.simulatorId, date: wibDateKey(b.startAt), session: curSession, personCount: b.personCount, needInstructor: b.leaseType === "WET", excludeBookingId: b.id, limit: 5 })
-    : null;
+  // Saran selalu mempertahankan durasi & jenis layanan (dry = unit kosong penuh, durasi sama).
+  const assist = active && b.startAt > new Date() ? { suggestions: await suggestForBooking(b.id, { limit: 5 }) } : null;
   const maintenanceHere = b.reservations.length === 0 ? false : await prisma.reservation.count({ where: { unitId: b.simulator.unitId, kind: "MAINTENANCE", releasedAt: null, startAt: { lt: b.endAt }, endAt: { gt: b.startAt } } }) > 0;
   const logs = await prisma.auditLog.findMany({ where: { targetId: { in: [b.id, ...b.payments.map((p) => p.id)] } }, include: { actor: { include: { profile: true } } }, orderBy: { createdAt: "desc" }, take: 30 });
 
@@ -117,16 +115,18 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
               {assist.suggestions.length === 0 && <p className="text-sm text-slate-500">Tidak ada alternatif dalam 3 minggu ke depan.</p>}
               <ul className="space-y-2">
                 {assist.suggestions.map((sg) => (
-                  <li key={sg.simulatorId + sg.date + sg.session} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2 text-sm dark:border-slate-800">
+                  <li key={sg.simulatorId + sg.startAt} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2 text-sm dark:border-slate-800">
                     <div>
                       <div className="font-medium">{sg.date} · {sg.sessionLabel} · {sg.simulatorName} ({sg.deviceType})</div>
-                      <div className="text-xs text-slate-500">{sg.reason}{sg.instructor ? ` · Instruktur: ${sg.instructor.name}` : ""} · {sg.free} kursi kosong</div>
+                      <div className="text-xs text-slate-500">{sg.reason}{sg.instructor ? ` · Instruktur: ${sg.instructor.name}` : ""}{sg.session === "CUSTOM" ? "" : ` · ${sg.free} kursi kosong`}</div>
                     </div>
                     <ActionForm action={applySuggestionAction} confirm={`Pindahkan ${b.code} ke ${sg.simulatorName}, ${sg.date} ${sg.sessionLabel}? Peserta akan diberi tahu.`} className="space-y-0">
                       <input type="hidden" name="bookingId" value={b.id} />
                       <input type="hidden" name="simulatorId" value={sg.simulatorId} />
                       <input type="hidden" name="date" value={sg.date} />
                       <input type="hidden" name="session" value={sg.session} />
+                      <input type="hidden" name="startAt" value={sg.startAt} />
+                      <input type="hidden" name="endAt" value={sg.endAt} />
                       <input type="hidden" name="instructorId" value={sg.instructor?.id ?? ""} />
                       <SubmitButton variant="secondary">Pindahkan ke sini</SubmitButton>
                     </ActionForm>

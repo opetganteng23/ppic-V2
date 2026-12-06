@@ -6,8 +6,8 @@ import { cn } from "@/components/ui";
 import { createBookingAction, joinWaitlistAction } from "../../actions";
 import { SEAT_TONE, SeatDots, seatState } from "@/app/jadwal/calendar";
 
-type Sim = { id: string; name: string; category: "AIRBUS" | "BOEING"; deviceType: "FFS" | "FTD"; seatCount: number; dryRatePerHour: number };
-type Program = { id: string; name: string; category: "AIRBUS" | "BOEING"; deviceType: "FFS" | "FTD"; price: number; description: string | null };
+type Sim = { id: string; code: string; name: string; category: "AIRBUS" | "BOEING"; deviceType: "FFS" | "FTD"; seatCount: number; dryRatePerHour: number };
+type Program = { id: string; code: string; name: string; category: "AIRBUS" | "BOEING"; deviceType: "FFS" | "FTD"; price: number; description: string | null };
 type Session = "MORNING" | "AFTERNOON" | "FULL_DAY";
 type Day = {
   date: string;
@@ -31,6 +31,8 @@ const dayLabel = (k: string) => new Date(k + "T00:00:00Z").toLocaleDateString("i
 
 export function BookingForm(props: {
   logoSrc?: Record<string, string>;
+  /** Harga kontrak perusahaan: key = "dry:<kode simulator>" / "program:<kode program>", berlaku per tanggal (WIB). */
+  contracts?: { key: string; amount: number; from: string; to: string | null }[];
   simulators: Sim[];
   programs: Program[];
   minDate: string;
@@ -118,7 +120,11 @@ export function BookingForm(props: {
   const canWait = assistNow?.code === "FULL" || assistNow?.code === "OTHER_MODE";
 
   const hours = lease === "DRY" ? Math.max(1, Math.round((toMin(endTime) - toMin(startTime)) / 60)) : 0;
-  const estimate = lease === "WET" ? (program ? program.price * people : 0) : sim ? sim.dryRatePerHour * hours : 0;
+  // Sama dengan server (pricesFor): harga kontrak yang berlaku di tanggal sesi menggantikan tarif normal.
+  const contractAt = (key: string) => (props.contracts ?? []).filter((c) => c.key === key && c.from <= date && (!c.to || c.to >= date)).at(-1)?.amount;
+  const unitPrice = lease === "WET" ? (program ? (contractAt(`program:${program.code}`) ?? program.price) : 0) : sim ? (contractAt(`dry:${sim.code}`) ?? sim.dryRatePerHour) : 0;
+  const isContract = lease === "WET" ? Boolean(program && contractAt(`program:${program.code}`) != null) : Boolean(sim && contractAt(`dry:${sim.code}`) != null);
+  const estimate = lease === "WET" ? unitPrice * people : unitPrice * hours;
 
   return (
     <form action={bookAction} className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -185,9 +191,9 @@ export function BookingForm(props: {
                   </button>
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
                 {(days ?? Array.from({ length: 14 }, () => null)).map((d, i) => (
-                  <div key={d?.date ?? i} className="rounded-2xl border border-slate-200 bg-white p-2 text-xs">
+                  <div key={d?.date ?? i} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-2 text-xs">
                     <div className="mb-1 font-medium">{d ? dayLabel(d.date) : "…"}</div>
                     {d?.sessions.map((s) => {
                       const ok = s.free >= people && !s.maintenance;
@@ -237,9 +243,9 @@ export function BookingForm(props: {
               {days && !days.some((d) => d.dryFree.length) ? (
                 <p className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-3 text-sm text-slate-500">Belum ada jam dry lease yang dibuka pada 14 hari ini. Coba geser ke periode berikutnya atau hubungi operator.</p>
               ) : (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
                   {(days ?? []).filter((d) => d.dryFree.length).map((d) => (
-                    <div key={d.date} className={cn("rounded-2xl border bg-white p-2 text-xs", date === d.date ? "border-brand-500 ring-2 ring-brand-600/20" : "border-slate-200")}>
+                    <div key={d.date} className={cn("min-w-0 rounded-2xl border bg-white p-2 text-xs", date === d.date ? "border-brand-500 ring-2 ring-brand-600/20" : "border-slate-200")}>
                       <div className="mb-1 font-medium">{dayLabel(d.date)}</div>
                       {d.dryFree.map((w) => (
                         <button key={w.from} type="button" onClick={() => { setDate(d.date); setStartTime(w.from); setEndTime(w.to === "24:00" ? "23:30" : w.to); }} className={cn("mb-1.5 block w-full rounded-xl border px-2 py-1.5 text-left text-[11px] font-semibold transition", SEAT_TONE.dry)}>
@@ -344,7 +350,9 @@ export function BookingForm(props: {
           <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
             <div className="text-xs text-slate-500">Estimasi biaya (sebelum diskon)</div>
             <div className="text-2xl font-semibold">{idr(estimate)}</div>
-            {lease === "DRY" && <div className="text-xs text-slate-500">{hours} jam × {idr(sim?.dryRatePerHour ?? 0)}</div>}
+            {lease === "DRY" && <div className="text-xs text-slate-500">{hours} jam × {idr(unitPrice)}</div>}
+            {lease === "WET" && program && <div className="text-xs text-slate-500">{people} orang × {idr(unitPrice)}</div>}
+            {isContract && <div className="text-xs font-medium text-emerald-700">Harga kontrak perusahaan</div>}
           </div>
           {state?.error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{state.error}</p>}
           {wlState?.error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{wlState.error}</p>}

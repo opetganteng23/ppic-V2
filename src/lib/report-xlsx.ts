@@ -149,7 +149,8 @@ export async function buildReportXlsx(r: Report) {
   {
     const ws = wb.addWorksheet("Simulator");
     title(ws, "Utilisasi simulator", `Kapasitas = ${r.days} hari × 8 jam operasional per unit`);
-    table(ws, [{ header: "Simulator", key: "name", width: 26 }, { header: "Pesawat", key: "category" }, { header: "Perangkat", key: "device" }, { header: "Sesi", key: "sessions" }, { header: "Jam terpakai (aktual)", key: "used", fmt: NUM1 }, { header: "Tamu (jam)", key: "guest", fmt: NUM1 }, { header: "Kapasitas (jam)", key: "capacity" }, { header: "Downtime (jam)", key: "downtime", fmt: NUM1 }, { header: "Utilisasi (%)", key: "utilization", fmt: PCT }, { header: "Utilisasi jam tersedia (%)", key: "availableUtil", fmt: PCT }, { header: "Nilai (Rp)", key: "value", fmt: IDR, width: 18 }], r.simulators, { total: ["sessions", "used", "guest", "capacity", "downtime", "value"] });
+    table(ws, [{ header: "Unit fisik", key: "name", width: 26 }, { header: "Pesawat", key: "category" }, { header: "Mode", key: "modes" }, { header: "Sesi", key: "sessions" }, { header: "Jam terpakai (aktual)", key: "used", fmt: NUM1 }, { header: "Tamu (jam)", key: "guest", fmt: NUM1 }, { header: "Kapasitas (jam)", key: "capacity" }, { header: "Downtime (jam)", key: "downtime", fmt: NUM1 }, { header: "Utilisasi (%)", key: "utilization", fmt: PCT }, { header: "Utilisasi jam tersedia (%)", key: "availableUtil", fmt: PCT }, { header: "Nilai (Rp)", key: "value", fmt: IDR, width: 18 }], r.units, { heading: "Per unit fisik", total: ["sessions", "used", "guest", "capacity", "downtime", "value"] });
+    table(ws, [{ header: "Mode", key: "name", width: 26 }, { header: "Unit", key: "unitName", width: 22 }, { header: "Perangkat", key: "device" }, { header: "Sesi", key: "sessions" }, { header: "Jam terpakai (aktual)", key: "used", fmt: NUM1 }, { header: "Tamu (jam)", key: "guest", fmt: NUM1 }, { header: "Porsi kapasitas unit (%)", key: "share", fmt: PCT }, { header: "Nilai (Rp)", key: "value", fmt: IDR, width: 18 }], r.simulators, { heading: "Rincian per mode (berbagi kapasitas unit)", total: ["sessions", "used", "guest", "value"] });
     table(ws, aggCols("Sesi"), r.bySession, { heading: "Per sesi" });
     table(ws, aggCols("Hari"), r.byWeekday, { heading: "Per hari dalam seminggu" });
   }
@@ -184,14 +185,19 @@ export async function buildReportXlsx(r: Report) {
   {
     const ws = wb.addWorksheet("Data pembayaran", { views: [{ state: "frozen", ySplit: 1 }] });
     const cols: Col[] = [{ header: "Invoice", key: "inv", width: 22 }, { header: "Booking", key: "code", width: 22 }, { header: "Pelanggan", key: "customer", width: 30 }, { header: "Metode", key: "method" }, { header: "Jenis", key: "kind" }, { header: "Dibayar", key: "paid", width: 12 }, { header: "Status", key: "status" }, { header: "No. faktur pajak", key: "tax", width: 22 }, { header: "Nilai (Rp)", key: "amount", fmt: IDR, width: 18 }];
-    const first = table(ws, cols, r.raw.cashPayments.map((p) => {
-      const c = p.booking.company ?? p.booking.user.company;
-      return { inv: p.invoiceNumber, code: p.booking.code, customer: c?.name ?? p.booking.user.profile?.fullName ?? p.booking.user.username, method: p.method, kind: p.kind, paid: p.paidAt ? wibDateKey(p.paidAt) : "", status: p.status, tax: p.taxInvoiceNumber ?? "", amount: p.amount };
-    }), { total: ["amount"] });
+    // Sama dengan kartu "Kas masuk": pembayaran booking + pelunasan invoice perusahaan.
+    const invAmount = (i: Report["raw"]["paidInvoices"][number]) => (r.filter.category ? i.bookings.filter((b) => b.simulator.category === r.filter.category).reduce((s, b) => s + (b.priceAmount ?? 0), 0) : i.total);
+    const first = table(ws, cols, [
+      ...r.raw.cashPayments.map((p) => {
+        const c = p.booking.company ?? p.booking.user.company;
+        return { inv: p.invoiceNumber, code: p.booking.code, customer: c?.name ?? p.booking.user.profile?.fullName ?? p.booking.user.username, method: p.method, kind: p.kind, paid: p.paidAt ? wibDateKey(p.paidAt) : "", status: p.status, tax: p.taxInvoiceNumber ?? "", amount: p.amount };
+      }),
+      ...r.raw.paidInvoices.map((i) => ({ inv: i.number, code: "", customer: i.company.name, method: i.method ?? "", kind: "INVOICE PERUSAHAAN", paid: i.paidAt ? wibDateKey(i.paidAt) : "", status: i.status, tax: i.taxInvoiceNumber ?? "", amount: invAmount(i) })),
+    ].sort((a, b) => a.paid.localeCompare(b.paid)), { total: ["amount"] });
     ws.autoFilter = { from: { row: first, column: 1 }, to: { row: first, column: cols.length } };
   }
 
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return Buffer.from(await wb.xlsx.writeBuffer({ useSharedStrings: false, zip: { compression: "DEFLATE", compressionOptions: { level: 1 } } } as ExcelJS.XlsxWriteOptions));
 }
 
 function colL(n: number) {

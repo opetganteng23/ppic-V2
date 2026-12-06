@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { requireRole } from "@/lib/auth";
+import { isSuperAdmin } from "@/lib/log-gate";
 import { Card, PageHeader } from "@/components/ui";
 import { addDaysKey, fmtDateTime, wibToDate } from "@/lib/time";
 import { oneOf } from "@/components/filters";
@@ -15,7 +16,8 @@ export const metadata = { title: "Audit log" };
 const day = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "");
 
 export default async function LogsPage({ searchParams }: PageProps<"/admin/logs">) {
-  await requireRole("ADMIN");
+  const me = await requireRole("ADMIN");
+  const superAdmin = isSuperAdmin(me);
   const { str, size, page } = pageParams(await searchParams);
   const action = str("action").toUpperCase();
   const role = oneOf(str("role"), ROLES);
@@ -37,8 +39,19 @@ export default async function LogsPage({ searchParams }: PageProps<"/admin/logs"
 
   return (
     <>
-      <PageHeader title="Audit log" />
+      <PageHeader
+        title="Audit log"
+        actions={
+          <a href={`/api/reports/export?type=audit-basic${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            Export CSV
+          </a>
+        }
+      />
       <Card>
+        <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          Kolom Target, IP, dan Keterangan (nilai sebelum/sesudah) sengaja dikunci karena berisi data sensitif; Export CSV di halaman ini juga tanpa kolom tersebut.{" "}
+          {superAdmin ? <Link href="/admin/hihu" className="font-semibold text-brand-700 hover:underline">Buka log lengkap & ekspor detail</Link> : "Detail lengkap hanya bisa dibuka super admin."}
+        </p>
         <form key={`${role}|${action}|${actor}|${from}|${to}`} className="mb-4 flex flex-wrap items-end gap-3 text-sm">
           <AutoSubmit />
           <input type="hidden" name="size" value={size} />

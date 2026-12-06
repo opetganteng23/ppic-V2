@@ -25,51 +25,51 @@ export default async function SimulatorsPage() {
           <p className="mb-3 text-sm text-slate-500">Kursi dan jadwal milik unit. FFS dan FTD hanyalah mode booking pada unit yang sama: satu sesi hanya bisa dipakai satu mode, wet maksimal 2 orang, dry memakai seluruh unit.</p>
           <div className="space-y-3">
             {units.map((u) => (
-              <ActionForm key={u.id} action={saveUnitAction} className="grid items-end gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-6">
+              <ActionForm key={u.id} action={saveUnitAction} className="grid items-start gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 <input type="hidden" name="unitId" value={u.id} />
                 <Input name="code" label="Kode" defaultValue={u.code} />
                 <div className="sm:col-span-2"><Input name="name" label="Nama" defaultValue={u.name} /></div>
                 <Select name="category" label="Pesawat" defaultValue={u.category} options={CAT} />
                 <Input name="seatCount" type="number" min={1} label="Kursi" defaultValue={u.seatCount} />
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-end gap-2 [&>*]:min-w-0">
                   <Select name="isActive" label="Status" defaultValue={u.isActive ? "1" : "0"} options={[{ value: "1", label: "Aktif" }, { value: "0", label: "Nonaktif" }]} />
                   <SubmitButton variant="secondary">Simpan</SubmitButton>
                 </div>
               </ActionForm>
             ))}
-            <ActionForm action={saveUnitAction} resetOnSuccess className="grid items-end gap-2 space-y-0 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700 sm:grid-cols-6">
+            <ActionForm action={saveUnitAction} resetOnSuccess className="grid items-start gap-2 space-y-0 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               <Input name="code" label="Kode unit baru" placeholder="B737-2" />
               <div className="sm:col-span-2"><Input name="name" label="Nama" /></div>
               <Select name="category" label="Pesawat" options={CAT} />
               <Input name="seatCount" type="number" min={1} label="Kursi" defaultValue={2} />
-              <SubmitButton>Tambah unit</SubmitButton>
+              <SubmitButton className="self-end">Tambah unit</SubmitButton>
             </ActionForm>
           </div>
         </Card>
         <Card title="Mode booking (FFS / FTD)">
           <div className="space-y-3">
             {sims.map((s) => (
-              <ActionForm key={s.id} action={saveSimulatorAction} className="grid items-end gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-8">
+              <ActionForm key={s.id} action={saveSimulatorAction} className="grid items-start gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
                 <input type="hidden" name="simulatorId" value={s.id} />
                 <Input name="code" label="Kode" defaultValue={s.code} />
                 <div className="sm:col-span-2"><Input name="name" label="Nama" defaultValue={s.name} /></div>
                 <Select name="unitId" label="Unit" defaultValue={s.unitId} options={unitOptions} />
                 <Select name="deviceType" label="Mode" defaultValue={s.deviceType} options={[{ value: "FFS", label: "FFS" }, { value: "FTD", label: "FTD" }]} />
                 <Input name="dryRatePerHour" type="number" min={0} label="Tarif dry / jam" defaultValue={s.dryRatePerHour} hint={s.dryRatePerHour ? fmtIdr(s.dryRatePerHour) : "0 = tidak dibuka"} />
-                <div className="flex items-center gap-2 sm:col-span-2">
+                <div className="flex flex-wrap items-end gap-2 sm:col-span-2 [&>*]:min-w-0">
                   <Select name="isActive" label="Status" defaultValue={s.isActive ? "1" : "0"} options={[{ value: "1", label: "Aktif" }, { value: "0", label: "Nonaktif" }]} />
                   <SubmitButton variant="secondary">Simpan</SubmitButton>
                 </div>
               </ActionForm>
             ))}
             {units.length > 0 && (
-              <ActionForm action={saveSimulatorAction} resetOnSuccess className="grid items-end gap-2 space-y-0 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700 sm:grid-cols-8">
+              <ActionForm action={saveSimulatorAction} resetOnSuccess className="grid items-start gap-2 space-y-0 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
                 <Input name="code" label="Kode baru" placeholder="B737-FTD" />
                 <div className="sm:col-span-2"><Input name="name" label="Nama" /></div>
                 <Select name="unitId" label="Unit" options={unitOptions} />
                 <Select name="deviceType" label="Mode" options={[{ value: "FFS", label: "FFS" }, { value: "FTD", label: "FTD" }]} />
                 <Input name="dryRatePerHour" type="number" min={0} label="Tarif dry / jam" defaultValue={0} />
-                <SubmitButton>Tambah mode</SubmitButton>
+                <SubmitButton className="self-end">Tambah mode</SubmitButton>
               </ActionForm>
             )}
           </div>

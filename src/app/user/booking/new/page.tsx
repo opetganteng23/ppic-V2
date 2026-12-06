@@ -23,6 +23,10 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/user/
   const waitlist = waitlistId ? await prisma.waitlistEntry.findFirst({ where: { id: waitlistId, userId: me.id, status: "OFFERED" } }) : null;
   const minDate = addDaysKey(todayWib(), RULES.minLeadDays);
   const docsWet = checkDocs(user.profile?.documents ?? [], await requiredDocs("WET", Boolean(user.companyId)), new Date());
+  // Harga kontrak perusahaan (agar estimasi di ringkasan sama dengan harga yang dihitung server).
+  const contracts = user.companyId
+    ? (await prisma.contractPrice.findMany({ where: { companyId: user.companyId, OR: [{ validTo: null }, { validTo: { gte: new Date(`${todayWib()}T00:00:00Z`) } }] }, orderBy: { validFrom: "asc" } })).map((c) => ({ key: c.priceKey, amount: c.amount, from: c.validFrom.toISOString().slice(0, 10), to: c.validTo ? c.validTo.toISOString().slice(0, 10) : null }))
+    : [];
   const members = user.companyRole === "MANAGER" && user.company ? user.company.members.map((m) => ({ id: m.id, name: m.profile?.fullName ?? m.username })) : [];
 
   return (
@@ -37,8 +41,9 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/user/
       )}
       <BookingForm
         logoSrc={Object.fromEntries((["BOEING", "AIRBUS"] as const).map((c) => [c, logos[c] ? `/api/aircraft-logo/${c.toLowerCase()}?v=${logos[c]!.v}` : `/brand/${c.toLowerCase()}.svg`]))}
-        simulators={simulators.map((s) => ({ id: s.id, name: s.name, category: s.category, deviceType: s.deviceType, seatCount: s.unit.seatCount, dryRatePerHour: s.dryRatePerHour }))}
-        programs={programs.map((p) => ({ id: p.id, name: p.name, category: p.category, deviceType: p.deviceType, price: p.pricePerPersonSession, description: p.description }))}
+        contracts={contracts}
+        simulators={simulators.map((s) => ({ id: s.id, code: s.code, name: s.name, category: s.category, deviceType: s.deviceType, seatCount: s.unit.seatCount, dryRatePerHour: s.dryRatePerHour }))}
+        programs={programs.map((p) => ({ id: p.id, code: p.code, name: p.name, category: p.category, deviceType: p.deviceType, price: p.pricePerPersonSession, description: p.description }))}
         minDate={minDate}
         maxDate={addDaysKey(todayWib(), RULES.maxLeadDays)}
         members={members}

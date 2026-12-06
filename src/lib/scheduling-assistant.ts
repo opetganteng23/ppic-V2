@@ -147,16 +147,107 @@ export async function suggestSchedule(input: Input): Promise<AssistantResult> {
   return { requested, suggestions };
 }
 
-/** Terapkan satu saran ke booking yang sudah ada: pindah jadwal/perangkat + tugaskan instruktur bila kosong. */
+/** Saran berdurasi tetap (dry lease / jam khusus): sesi "CUSTOM" dengan jam mulai & selesai sendiri. */
+export type WindowSuggestion = Omit<Suggestion, "session" | "kind"> & { session: "CUSTOM"; kind: "SAME_DURATION" };
+export type BookingSuggestion = Suggestion | WindowSuggestion;
+
+const hmWib = (d: Date) => new Date(d.getTime() + 7 * 3_600_000).toISOString().slice(11, 16);
+
+/**
+ * Saran pindah jadwal untuk booking yang SUDAH ADA. Durasi & jenis layanan selalu dipertahankan:
+ * - Wet lease di sesi baku (Pagi/Siang/Satu Hari) → sesi yang sama jenisnya (lihat suggestSchedule).
+ * - Dry lease (atau booking jam khusus) → jendela berdurasi sama, unit kosong seluruhnya
+ *   (dry memakai semua kursi), di dalam slot yang dibuka untuk jenis layanannya.
+ * `avoid` = rentang yang tidak boleh dipakai (mis. maintenance yang akan dikunci).
+ */
+export async function suggestForBooking(bookingId: string, opts: { limit?: number; avoid?: { unitId: string; startAt: Date; endAt: Date } } = {}): Promise<BookingSuggestion[]> {
+  const { sessionOf, wibDateKey } = await import("./time");
+  const b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { simulator: true } });
+  const session = sessionOf(b.startAt, b.endAt);
+  const limit = opts.limit ?? 6;
+  const avoidHit = (s: { startAt: string; endAt: string }) =>
+    Boolean(opts.avoid && b.simulator.unitId === opts.avoid.unitId && new Date(s.startAt) < opts.avoid.endAt && new Date(s.endAt) > opts.avoid.startAt);
+  if (b.leaseType === "WET" && session) {
+    const r = await suggestSchedule({ simulatorId: b.simulatorId, date: wibDateKey(b.startAt), session, personCount: b.personCount, needInstructor: true, excludeBookingId: b.id, limit: limit + 4 });
+    return r.suggestions.filter((x) => x.session === session && !avoidHit(x)).slice(0, limit);
+  }
+  return suggestWindows(b, { limit, avoid: opts.avoid });
+}
+
+async function suggestWindows(
+  b: { id: string; simulatorId: string; leaseType: "DRY" | "WET"; startAt: Date; endAt: Date; simulator: { id: string; unitId: string; name: string; deviceType: string; category: "BOEING" | "AIRBUS" } },
+  opts: { limit: number; avoid?: { unitId: string; startAt: Date; endAt: Date } },
+): Promise<WindowSuggestion[]> {
+  const { freeIntervals, windowCandidates } = await import("./window-finder");
+  const { releaseExpiredHolds } = await import("./reservations");
+  const today = todayWib();
+  const earliest = addDaysKey(today, RULES.minLeadDays);
+  const origKey = wibKey(b.startAt);
+  const fromKey = dayDiff(earliest, origKey) > 7 ? addDaysKey(origKey, -7) : earliest;
+  const from = new Date(`${fromKey}T00:00:00+07:00`);
+  const to = new Date(`${addDaysKey(origKey, 22)}T00:00:00+07:00`);
+  await releaseExpiredHolds(prisma, b.simulatorId);
+  const [openings, busy] = await Promise.all([
+    prisma.scheduleOpening.findMany({ where: { unitId: b.simulator.unitId, closedAt: null, leaseType: b.leaseType, startAt: { lt: to }, endAt: { gt: from } }, select: { startAt: true, endAt: true } }),
+    prisma.reservation.findMany({
+      where: { unitId: b.simulator.unitId, releasedAt: null, startAt: { lt: to }, endAt: { gt: from }, OR: [{ bookingId: null }, { NOT: { bookingId: b.id } }] },
+      select: { startAt: true, endAt: true },
+    }),
+  ]);
+  if (opts.avoid && opts.avoid.unitId === b.simulator.unitId) busy.push({ startAt: opts.avoid.startAt, endAt: opts.avoid.endAt });
+  const free = freeIntervals(openings, busy);
+  const now = new Date();
+  const notBefore = new Date(Math.max(now.getTime(), from.getTime()));
+  const cands = windowCandidates({ free, durationMs: b.endAt.getTime() - b.startAt.getTime(), original: b, notBefore, limit: 40 });
+  const ctx = b.leaseType === "WET" && cands.length
+    ? await loadInstructorContext(new Date(Math.min(...cands.map((c) => c.startAt.getTime()))), new Date(Math.max(...cands.map((c) => c.endAt.getTime()))), b.id)
+    : null;
+  const out: WindowSuggestion[] = [];
+  for (const c of cands) {
+    let instructor: Suggestion["instructor"] = null;
+    if (ctx) {
+      const best = statusesFrom(ctx, c, b.simulator.category).find((i) => i.ok);
+      if (!best) continue;
+      instructor = { id: best.id, name: best.name };
+    }
+    const date = wibKey(c.startAt);
+    const diff = dayDiff(origKey, date);
+    out.push({
+      simulatorId: b.simulatorId,
+      simulatorName: b.simulator.name,
+      deviceType: b.simulator.deviceType,
+      date,
+      session: "CUSTOM",
+      sessionLabel: `${hmWib(c.startAt)}–${hmWib(c.endAt)}`,
+      startAt: c.startAt.toISOString(),
+      endAt: c.endAt.toISOString(),
+      free: 0,
+      instructor,
+      kind: "SAME_DURATION",
+      reason: `${diff === 0 ? "Hari yang sama" : diff > 0 ? `${diff} hari setelahnya` : `${-diff} hari sebelumnya`} · durasi sama, unit kosong`,
+    });
+    if (out.length >= opts.limit) break;
+  }
+  return out;
+}
+
+const wibKey = (d: Date) => new Date(d.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+
+/** Terapkan satu saran ke booking yang sudah ada: pindah jadwal + tugaskan instruktur bila kosong. */
 export async function applySuggestion(
   actor: import("./auth").CurrentUser,
   bookingId: string,
-  s: { simulatorId: string; date: string; session: WetSession; instructorId?: string | null },
+  s: { simulatorId: string; date: string; session: WetSession | "CUSTOM"; startAt?: Date; endAt?: Date; instructorId?: string | null },
 ) {
   const { moveBooking } = await import("./bookings");
   const { assignToBooking } = await import("./instructors");
   const { sessionRange } = await import("./time");
-  await moveBooking(actor, bookingId, sessionRange(s.date, s.session), s.simulatorId);
+  let range: { startAt: Date; endAt: Date };
+  if (s.session === "CUSTOM") {
+    if (!s.startAt || !s.endAt || !(s.endAt > s.startAt)) throw new Error("Jam saran tidak valid");
+    range = { startAt: s.startAt, endAt: s.endAt };
+  } else range = sessionRange(s.date, s.session);
+  await moveBooking(actor, bookingId, range, s.simulatorId);
   const b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { instructorBlocks: { where: { releasedAt: null } } } });
   let instructorAssigned = false;
   if (b.leaseType === "WET" && b.instructorBlocks.length === 0 && s.instructorId) {
@@ -172,22 +263,20 @@ export async function applySuggestion(
 
 /**
  * Untuk maintenance mendadak: pindahkan booking yang bentrok ke slot kosong terdekat
- * di unit & mode yang sama, di luar rentang maintenance. Mengembalikan hasil per booking.
+ * di unit & mode yang sama, di luar rentang maintenance, dengan DURASI & JENIS LAYANAN SAMA
+ * (dry 2 jam tetap 2 jam; sesi pagi tetap sesi pagi), sehingga harga & tagihan tetap benar.
  */
 export async function relocateBookings(actor: import("./auth").CurrentUser, bookingIds: string[], avoid?: { unitId: string; startAt: Date; endAt: Date }) {
-  const { sessionOf, wibDateKey } = await import("./time");
   const results: { code: string; ok: boolean; detail: string }[] = [];
   for (const id of bookingIds) {
-    const b = await prisma.booking.findUniqueOrThrow({ where: { id }, include: { simulator: { select: { unitId: true } } } });
-    const session = sessionOf(b.startAt, b.endAt) ?? "FULL_DAY";
-    const r = await suggestSchedule({ simulatorId: b.simulatorId, date: wibDateKey(b.startAt), session, personCount: b.personCount, needInstructor: b.leaseType === "WET", excludeBookingId: b.id, limit: 10 });
-    const pick = r.suggestions.find((x) => !avoid || b.simulator.unitId !== avoid.unitId || new Date(x.endAt) <= avoid.startAt || new Date(x.startAt) >= avoid.endAt);
+    const b = await prisma.booking.findUniqueOrThrow({ where: { id }, select: { id: true, code: true } });
+    const pick = (await suggestForBooking(b.id, { limit: 1, avoid }))[0];
     if (!pick) {
-      results.push({ code: b.code, ok: false, detail: "tidak ada alternatif" });
+      results.push({ code: b.code, ok: false, detail: "tidak ada jadwal kosong berdurasi sama dalam 3 minggu" });
       continue;
     }
     try {
-      await applySuggestion(actor, b.id, { simulatorId: pick.simulatorId, date: pick.date, session: pick.session, instructorId: pick.instructor?.id });
+      await applySuggestion(actor, b.id, { simulatorId: pick.simulatorId, date: pick.date, session: pick.session, startAt: new Date(pick.startAt), endAt: new Date(pick.endAt), instructorId: pick.instructor?.id });
       results.push({ code: b.code, ok: true, detail: `${pick.simulatorName}, ${pick.date} ${pick.sessionLabel}` });
     } catch (e) {
       results.push({ code: b.code, ok: false, detail: e instanceof Error ? e.message : "gagal" });

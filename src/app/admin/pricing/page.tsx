@@ -15,7 +15,7 @@ export default async function PricingPage() {
     prisma.discountCode.findMany({ orderBy: { createdAt: "desc" } }),
   ]);
   const programForm = (p?: (typeof programs)[number]) => (
-    <ActionForm key={p?.id ?? "new"} action={saveProgramAction} resetOnSuccess={!p} className="grid items-end gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-8">
+    <ActionForm key={p?.id ?? "new"} action={saveProgramAction} resetOnSuccess={!p} className="grid items-start gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
       {p && <input type="hidden" name="programId" value={p.id} />}
       <Select name="category" label="Pesawat" defaultValue={p?.category} options={[{ value: "BOEING", label: "Boeing" }, { value: "AIRBUS", label: "Airbus" }]} />
       <Input name="code" label="Kode" defaultValue={p?.code} placeholder="B737-PPC" />
@@ -23,7 +23,7 @@ export default async function PricingPage() {
       <Select name="deviceType" label="Perangkat" defaultValue={p?.deviceType ?? "FFS"} options={[{ value: "FFS", label: "FFS" }, { value: "FTD", label: "FTD" }]} />
       <Input name="price" type="number" min={0} label="Harga / orang / sesi" defaultValue={p?.pricePerPersonSession} hint={p ? fmtIdr(p.pricePerPersonSession) : undefined} />
       <Select name="isActive" label="Status" defaultValue={p?.isActive === false ? "0" : "1"} options={[{ value: "1", label: "Aktif" }, { value: "0", label: "Nonaktif" }]} />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-end gap-2 [&>*]:min-w-0">
         <Input name="sortOrder" type="number" label="Urutan" defaultValue={p?.sortOrder ?? 0} />
         <SubmitButton variant={p ? "secondary" : "primary"}>{p ? "Simpan" : "Tambah"}</SubmitButton>
       </div>

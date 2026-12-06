@@ -22,10 +22,10 @@ export async function SupportInbox({ base, searchParams }: { base: string; searc
         {tabs.map(([k, label]) => (
           <Link key={k} href={`${base}?status=${k}`} className={`rounded-full px-3 py-1 text-sm ${current === k ? "bg-brand-700 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700"}`}>{label}</Link>
         ))}
-        <form className="ml-auto flex gap-2" action={base}>
+        <form className="flex w-full min-w-0 gap-2 sm:ml-auto sm:w-auto" action={base}>
           <input type="hidden" name="status" value={current} />
-          <input name="q" defaultValue={searchParams.q ?? ""} placeholder="Cari nama / email" className="rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900" />
-          <button className="rounded-md border px-3 text-sm">Cari</button>
+          <input name="q" defaultValue={searchParams.q ?? ""} placeholder="Cari nama / email" className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900" />
+          <button className="shrink-0 rounded-md border px-3 text-sm">Cari</button>
         </form>
       </div>
       {cards.length === 0 && <p className="text-sm text-slate-500">Tidak ada percakapan.</p>}

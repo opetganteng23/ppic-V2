@@ -301,14 +301,14 @@ export function OpsCalendarView({ units, initialUnitId, initialDate, initialOpen
             </button>
           ))}
         </div>
-        <div className="flex gap-1 rounded-2xl bg-slate-100 p-1">
+        <div className="flex max-w-full flex-wrap gap-1 rounded-2xl bg-slate-100 p-1">
           {(["month", "week", "day", "range"] as View[]).map((v) => (
-            <button key={v} type="button" onClick={() => setView(v)} className={`rounded-xl px-3 py-1.5 text-sm font-medium transition ${v === view ? "bg-white text-brand-800 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+            <button key={v} type="button" onClick={() => setView(v)} className={`rounded-xl px-2.5 py-1.5 sm:px-3 text-sm font-medium transition ${v === view ? "bg-white text-brand-800 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
               {({ month: "Bulanan", week: "Mingguan", day: "Harian", range: "Rentang" } as const)[v]}
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={() => shift(-1)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-slate-50" aria-label="Sebelumnya">‹</button>
           <button type="button" onClick={() => { setAnchor(todayKey()); setRangeFrom(todayKey()); setRangeTo(addDays(todayKey(), 13)); }} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium shadow-sm hover:bg-slate-50">Hari ini</button>
           <button type="button" onClick={() => shift(1)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-slate-50" aria-label="Berikutnya">›</button>

@@ -15,12 +15,14 @@ const handle = (e: unknown) => {
 function terms(fd: FormData): CompanyTerms {
   const num = (k: string) => (str(fd, k) === "" ? null : Math.round(Number(str(fd, k))));
   const dp = num("depositPercent");
+  // Tolak dengan pesan jelas (jangan diam-diam dikosongkan) bila nilai di luar batas.
+  if (dp != null && (!Number.isFinite(dp) || dp < 1 || dp > 100)) throw new CompanyError("Uang muka (DP) harus 1–100%, atau kosongkan bila bayar penuh");
   return {
     billingMode: str(fd, "billingMode") === "INVOICE" ? "INVOICE" : "PREPAID",
     billingCycle: str(fd, "billingCycle") === "PER_BOOKING" ? "PER_BOOKING" : "MONTHLY",
     paymentTermDays: num("paymentTermDays") ?? 30,
     creditLimit: num("creditLimit"),
-    depositPercent: dp && dp > 0 && dp <= 100 ? dp : null,
+    depositPercent: dp,
   };
 }
 

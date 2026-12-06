@@ -85,10 +85,13 @@ export async function moveBookingAdminAction(_: ActionState, fd: FormData): Prom
 export async function applySuggestionAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const me = await assertRole("ADMIN");
   const id = str(fd, "bookingId");
-  const session = str(fd, "session") as WetSession;
-  if (!["MORNING", "AFTERNOON", "FULL_DAY"].includes(session)) return fail("Sesi tidak valid");
+  const session = str(fd, "session") as WetSession | "CUSTOM";
+  if (!["MORNING", "AFTERNOON", "FULL_DAY", "CUSTOM"].includes(session)) return fail("Sesi tidak valid");
+  const startAt = new Date(str(fd, "startAt"));
+  const endAt = new Date(str(fd, "endAt"));
+  if (session === "CUSTOM" && (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime()))) return fail("Jam saran tidak valid");
   try {
-    const r = await applySuggestion(me, id, { simulatorId: str(fd, "simulatorId"), date: str(fd, "date"), session, instructorId: str(fd, "instructorId") || null });
+    const r = await applySuggestion(me, id, { simulatorId: str(fd, "simulatorId"), date: str(fd, "date"), session, startAt, endAt, instructorId: str(fd, "instructorId") || null });
     revalidatePath(`/admin/bookings/${id}`);
     return success(`Jadwal dipindah sesuai saran${r.instructorAssigned ? " dan instruktur sudah ditugaskan" : ""}. Peserta sudah diberi tahu.`);
   } catch (e) {
@@ -337,6 +340,10 @@ export async function saveCompanyAction(_: ActionState, fd: FormData): Promise<A
     ...(fd.has("picName") ? { picName: str(fd, "picName") || null, picTitle: str(fd, "picTitle") || null, picPhone: str(fd, "picPhone") || null } : {}),
   };
   if (data.name.length < 2) return fail("Nama perusahaan wajib diisi");
+  if (fd.has("depositPercent") && str(fd, "depositPercent")) {
+    const dp = Number(str(fd, "depositPercent"));
+    if (!Number.isFinite(dp) || dp < 1 || dp > 100) return fail("Uang muka (DP) harus 1–100%, atau kosongkan bila bayar penuh", { depositPercent: ["1–100%"] });
+  }
   if (findDuplicateCompany(data.name, await prisma.company.findMany({ select: { id: true, name: true } }), id || undefined)) return fail("Nama perusahaan sudah ada (huruf besar/kecil, spasi, dan tanda baca diabaikan)");
   try {
     const before = id ? await prisma.company.findUnique({ where: { id } }) : null;

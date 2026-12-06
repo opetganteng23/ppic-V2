@@ -14,7 +14,7 @@ export default async function ProfilePage() {
       <PageHeader title="Profil" actions={p && <StatusBadge status={p.status} label={p.status === "APPROVED" ? "Terverifikasi" : p.status === "REJECTED" ? "Ditolak" : "Menunggu verifikasi"} />} />
       {p?.status === "REJECTED" && p.reviewNote && <p className="mb-4 text-sm text-red-600">Catatan admin: {p.reviewNote}</p>}
       <Card>
-        <ActionForm action={saveProfileAction} className="grid gap-4 space-y-0 sm:grid-cols-2">
+        <ActionForm action={saveProfileAction} className="grid gap-4 space-y-0 sm:grid-cols-2 sm:items-end">
           <Input name="fullName" label="Nama lengkap (sesuai lisensi)" defaultValue={p?.fullName} required />
           <Input name="phone" label="No. HP / WhatsApp" defaultValue={p?.phone ?? ""} />
           <Input name="ktpNumber" label="NIK (KTP)" defaultValue={p?.ktpNumber ?? ""} inputMode="numeric" />

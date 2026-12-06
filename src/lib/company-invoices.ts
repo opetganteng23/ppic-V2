@@ -81,6 +81,39 @@ export async function createCompanyInvoice(actor: CurrentUser | null, companyId:
   return inv;
 }
 
+/**
+ * Sesi yang sudah masuk invoice perusahaan lalu dibatalkan: nilai baris invoice harus mengikuti
+ * biaya pembatalan sesuai kebijakan (mis. >= 7 hari = 0%), bukan harga penuh.
+ * - Invoice belum lunas: baris diganti biaya batal (0 = baris dikeluarkan), total invoice dihitung ulang;
+ *   bila tidak ada sesi tersisa, invoice otomatis dibatalkan (VOID).
+ * - Invoice sudah lunas: nilai tidak diubah (sudah dibayar); selisihnya dicatat sebagai kredit/refund
+ *   yang harus diproses finance.
+ */
+export async function adjustInvoiceForCancellation(actor: CurrentUser | null, bookingId: string, fee: number) {
+  const b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { companyInvoice: true } });
+  const inv = b.companyInvoice;
+  if (!inv) return { kind: "NONE" as const };
+  const original = b.priceAmount ?? 0;
+  if (inv.status === "PAID" || inv.status === "VOID") {
+    const credit = inv.status === "PAID" ? Math.max(0, original - fee) : 0;
+    await audit({ actor, action: "COMPANY_INVOICE_CANCEL_CREDIT", targetType: "CompanyInvoice", targetId: inv.id, metadata: { booking: b.code, hargaAwal: original, biayaBatal: fee, kredit: credit, statusInvoice: inv.status } });
+    return { kind: "UNCHANGED" as const, status: inv.status, credit };
+  }
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.booking.update({ where: { id: b.id }, data: { priceAmount: fee, ...(fee === 0 ? { companyInvoiceId: null } : {}) } });
+    const items = await tx.booking.findMany({ where: { companyInvoiceId: inv.id }, select: { priceAmount: true, taxPercent: true, taxIncluded: true } });
+    if (!items.length) {
+      await tx.companyInvoice.update({ where: { id: inv.id }, data: { status: "VOID", dpp: 0, taxAmount: 0, total: 0, note: `Otomatis dibatalkan: semua sesi dibatalkan tanpa biaya (${b.code}).` } });
+      return { voided: true, total: 0 };
+    }
+    const sums = items.reduce((a, x) => { const t = taxSplit(x.priceAmount ?? 0, x.taxPercent, x.taxIncluded); a.dpp += t.dpp; a.ppn += t.ppn; a.total += x.priceAmount ?? 0; return a; }, { dpp: 0, ppn: 0, total: 0 });
+    await tx.companyInvoice.update({ where: { id: inv.id }, data: { dpp: sums.dpp, taxAmount: sums.ppn, total: sums.total } });
+    return { voided: false, total: sums.total };
+  });
+  await audit({ actor, action: result.voided ? "COMPANY_INVOICE_VOIDED" : "COMPANY_INVOICE_ADJUSTED", targetType: "CompanyInvoice", targetId: inv.id, metadata: { booking: b.code, hargaAwal: original, biayaBatal: fee, totalLama: inv.total, totalBaru: result.total } });
+  return { kind: result.voided ? ("VOIDED" as const) : ("ADJUSTED" as const), number: inv.number, oldTotal: inv.total, newTotal: result.total, status: inv.status };
+}
+
 export async function voidCompanyInvoice(actor: CurrentUser, id: string, reason: string) {
   if (!reason.trim()) throw new InvoiceError("Tuliskan alasan pembatalan invoice");
   await prisma.$transaction(async (tx) => {

@@ -54,7 +54,7 @@ export default async function ReportPage(props: PageProps<"/report">) {
         }
       />
 
-      <form className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+      <form key={`${f.from}|${f.to}|${f.segment ?? ""}|${f.category ?? ""}|${f.companyId ?? ""}`} className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
         <input type="hidden" name="tab" value={tab} />
         <label className="text-xs text-slate-500">Dari<input type="date" name="from" defaultValue={f.from} className={cn(sel, "mt-1 block")} /></label>
         <label className="text-xs text-slate-500">Sampai<input type="date" name="to" defaultValue={f.to} className={cn(sel, "mt-1 block")} /></label>
@@ -262,12 +262,19 @@ function Simulators({ r }: { r: Report }) {
   return (
     <div className="space-y-6">
       <Card title="Utilisasi per unit simulator">
-        <Table head={["Simulator", "Sesi", "Jam terpakai / kapasitas", "Tamu", "Downtime", "Utilisasi", "Utilisasi jam tersedia", "Nilai"]} empty="Tidak ada simulator">
-          {r.simulators.map((s) => (
-            <tr key={s.id}><Td>{s.name}</Td><Td>{s.sessions}</Td><Td>{h1(s.used)} / {s.capacity}</Td><Td>{h1(s.guest)} jam</Td><Td>{h1(s.downtime)} jam</Td><Td className="w-40"><Meter pct={s.utilization} /></Td><Td>{h1(s.availableUtil)}%</Td><Td>{fmtIdr(s.value)}</Td></tr>
+        <Table head={["Unit", "Mode", "Sesi", "Jam terpakai / kapasitas", "Tamu", "Downtime", "Utilisasi", "Utilisasi jam tersedia", "Nilai"]} empty="Tidak ada simulator">
+          {r.units.map((s) => (
+            <tr key={s.id}><Td>{s.name}</Td><Td>{s.modes}</Td><Td>{s.sessions}</Td><Td>{h1(s.used)} / {s.capacity}</Td><Td>{h1(s.guest)} jam</Td><Td>{h1(s.downtime)} jam</Td><Td className="w-40"><Meter pct={s.utilization} /></Td><Td>{h1(s.availableUtil)}%</Td><Td>{fmtIdr(s.value)}</Td></tr>
           ))}
         </Table>
-        <p className="mt-2 text-xs text-slate-500">Jam = jam aktual di perangkat (termasuk pemakaian tamu). Kapasitas = jumlah hari × 8 jam operasional. &quot;Utilisasi jam tersedia&quot; tidak menghitung jam maintenance.</p>
+        <p className="mt-2 text-xs text-slate-500">Jam = jam aktual di perangkat (termasuk pemakaian tamu). Kapasitas = jumlah hari × 8 jam operasional per unit fisik; FFS dan FTD adalah mode di unit yang sama sehingga berbagi kapasitas. &quot;Utilisasi jam tersedia&quot; tidak menghitung jam maintenance.</p>
+      </Card>
+      <Card title="Rincian per mode (FFS/FTD)">
+        <Table head={["Mode", "Unit", "Sesi", "Jam terpakai", "Tamu", "Porsi dari kapasitas unit", "Nilai"]} empty="Tidak ada simulator">
+          {r.simulators.map((s) => (
+            <tr key={s.id}><Td>{s.name}</Td><Td>{s.unitName}</Td><Td>{s.sessions}</Td><Td>{h1(s.used)} jam</Td><Td>{h1(s.guest)} jam</Td><Td>{h1(s.share)}%</Td><Td>{fmtIdr(s.value)}</Td></tr>
+          ))}
+        </Table>
       </Card>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Per sesi"><HBar rows={r.bySession.map((s) => ({ label: s.label, value: s.sessions, display: `${s.sessions} sesi` }))} /></Card>
