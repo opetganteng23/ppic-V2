@@ -64,6 +64,12 @@ const STATUS_TONE: Record<string, Tone> = {
   WAITING: "amber",
   OFFERED: "blue",
   BOOKED: "green",
+  MATCHED: "green",
+  AMOUNT_MISMATCH: "red",
+  MISSED_CALLBACK: "amber",
+  BANK_ONLY: "red",
+  SYSTEM_ONLY: "red",
+  DUPLICATE: "red",
 };
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   return <Badge tone={STATUS_TONE[status] ?? "gray"}>{label ?? status.replace(/_/g, " ").toLowerCase()}</Badge>;

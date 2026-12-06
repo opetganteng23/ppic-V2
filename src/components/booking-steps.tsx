@@ -48,10 +48,10 @@ const STEPS: Step[] = [
   {
     icon: "check",
     title: "Bayar & terbang",
-    summary: "Bayar via DOKU atau transfer. Booking terkonfirmasi dan instruktur ditugaskan otomatis.",
+    summary: "Bayar via Virtual Account atau transfer. Booking terkonfirmasi dan instruktur ditugaskan otomatis.",
     detail: "Setelah lunas, booking terkonfirmasi dan Anda tinggal datang di hari latihan.",
     points: [
-      "Bayar online via DOKU (otomatis terverifikasi) atau transfer bank dengan unggah bukti",
+      "Bayar lewat Virtual Account (otomatis terverifikasi) atau transfer bank dengan unggah bukti",
       "Invoice & kuitansi PDF bisa diunduh; perusahaan bisa ditagih belakangan sesuai termin",
       "Wet lease: instruktur berkualifikasi ditugaskan otomatis dan mengonfirmasi jadwal",
       "Selesai latihan: logbook, penilaian kompetensi, dan sertifikat ber-QR",

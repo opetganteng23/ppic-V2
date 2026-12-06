@@ -11,7 +11,8 @@ import { RULES } from "@/lib/config";
 import { env } from "@/lib/env";
 import { refundPercent } from "@/lib/refunds";
 import { getBusinessSettings, refundPolicyText } from "@/lib/settings";
-import { cancelMyBookingAction, payWithDokuAction, rescheduleMyBookingAction, uploadProofAction } from "../../actions";
+import { activeProvider } from "@/lib/payments";
+import { cancelMyBookingAction, checkPaymentStatusAction, rescheduleMyBookingAction, startOnlinePaymentAction, uploadProofAction } from "../../actions";
 
 export const metadata = { title: "Detail booking" };
 
@@ -42,6 +43,7 @@ export default async function BookingDetail({ params }: PageProps<"/user/booking
   const selfService = active && daysLeft >= RULES.selfServiceCutoffDays;
   const paidSomething = b.payments.some((p) => p.status === "PAID");
   const currentSession = sessionOf(b.startAt, b.endAt);
+  const online = activeProvider();
 
   return (
     <>
@@ -104,22 +106,43 @@ export default async function BookingDetail({ params }: PageProps<"/user/booking
                         Refund {r.policyPercent}% ({fmtIdr(r.amount)}): <StatusBadge status={r.status} />
                       </p>
                     ))}
+                    {p.vaNumber && p.method === "MANDIRI_VA" && (p.status === "UNPAID" || p.status === "PENDING_VALIDATION") && b.userId === me.id && (
+                      <div className="mt-4 rounded-xl bg-brand-50 p-4 ring-1 ring-inset ring-brand-600/20 dark:bg-slate-900">
+                        <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Virtual Account Bank Mandiri</div>
+                        <div className="mt-1 select-all font-mono text-2xl font-semibold tracking-wider text-brand-800 dark:text-brand-300">{p.vaNumber}</div>
+                        <div className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                          Nominal tepat <b>{fmtIdr(p.amount)}</b> · berlaku sampai {fmtDateTime(p.expiresAt)}
+                        </div>
+                        <ol className="mt-3 list-decimal space-y-0.5 pl-5 text-sm text-slate-600 dark:text-slate-400">
+                          <li>Livin&apos; by Mandiri / ATM Mandiri: menu Bayar atau Transfer, pilih Virtual Account, masukkan nomor di atas.</li>
+                          <li>Bank lain: transfer antarbank ke Bank Mandiri dengan nomor rekening tujuan = nomor VA di atas.</li>
+                          <li>Pastikan nominal sama persis. Booking terkonfirmasi otomatis setelah dana masuk.</li>
+                        </ol>
+                        {online?.mode() === "mock" && <p className="mt-3 text-xs font-medium text-amber-700">Mode uji (sandbox): tidak ada uang sungguhan. Pembayaran disimulasikan oleh petugas.</p>}
+                        <ActionForm action={checkPaymentStatusAction} noConfirm className="mt-3">
+                          <input type="hidden" name="paymentId" value={p.id} />
+                          <SubmitButton variant="secondary">Cek status pembayaran</SubmitButton>
+                        </ActionForm>
+                      </div>
+                    )}
                     {p.status === "UNPAID" && p.expiresAt > new Date() && b.userId === me.id && (
                       <div className="mt-4 grid gap-4 md:grid-cols-2">
-                        {env.dokuEnabled && (
-                          <ActionForm action={payWithDokuAction}>
+                        {online && !(online.id === "MANDIRI_VA" && p.vaNumber && p.method === "MANDIRI_VA") && (
+                          <ActionForm action={startOnlinePaymentAction} noConfirm>
                             <input type="hidden" name="paymentId" value={p.id} />
-                            <p className="text-sm text-slate-600">Bayar online (VA, QRIS, kartu) via DOKU. Booking terkonfirmasi otomatis.</p>
-                            <SubmitButton>Bayar online</SubmitButton>
+                            <p className="text-sm text-slate-600">{online.description}</p>
+                            <SubmitButton>{online.id === "MANDIRI_VA" ? "Tampilkan nomor Virtual Account" : "Bayar online"}</SubmitButton>
                           </ActionForm>
                         )}
-                        <ActionForm action={uploadProofAction}>
-                          <input type="hidden" name="paymentId" value={p.id} />
-                          <p className="whitespace-pre-line text-sm text-slate-600">Transfer manual: {env.bankInfo}</p>
-                          <Select name="method" label="Metode" options={[{ value: "TRANSFER", label: "Transfer bank" }, { value: "QRIS", label: "QRIS" }]} />
-                          <Input type="file" name="file" label="Bukti pembayaran" accept=".pdf,.png,.jpg,.jpeg" required hint="PDF/PNG/JPG, maks 5 MB" />
-                          <SubmitButton variant="secondary">Kirim bukti</SubmitButton>
-                        </ActionForm>
+                        {env.manualProofEnabled && (
+                          <ActionForm action={uploadProofAction}>
+                            <input type="hidden" name="paymentId" value={p.id} />
+                            <p className="whitespace-pre-line text-sm text-slate-600">Transfer manual: {env.bankInfo}</p>
+                            <Select name="method" label="Metode" options={[{ value: "TRANSFER", label: "Transfer bank" }, { value: "QRIS", label: "QRIS" }]} />
+                            <Input type="file" name="file" label="Bukti pembayaran" accept=".pdf,.png,.jpg,.jpeg" required hint="PDF/PNG/JPG, maks 5 MB" />
+                            <SubmitButton variant="secondary">Kirim bukti</SubmitButton>
+                          </ActionForm>
+                        )}
                       </div>
                     )}
                   </div>

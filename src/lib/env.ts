@@ -51,6 +51,21 @@ export const env = {
       baseUrl: process.env.DOKU_ENV === "production" ? "https://api.doku.com" : "https://api-sandbox.doku.com",
     };
   },
+  /**
+   * Provider pembayaran online yang aktif: "mandiri_va" | "doku" | "none".
+   * Default (tidak diset): "doku" bila kredensial DOKU ada, selain itu "none".
+   */
+  get paymentProvider(): "mandiri_va" | "doku" | "none" {
+    const v = (process.env.PAYMENT_PROVIDER || "").trim().toLowerCase();
+    if (v === "mandiri_va" || v === "mandiri") return "mandiri_va";
+    if (v === "doku") return "doku";
+    if (v === "none" || v === "manual") return "none";
+    return this.dokuEnabled ? "doku" : "none";
+  },
+  /** Alur transfer manual + unggah bukti tetap tersedia (default ya). */
+  get manualProofEnabled() {
+    return (process.env.PAYMENT_MANUAL_PROOF || "true").toLowerCase() !== "false";
+  },
   // Rekening transfer manual (tampil di halaman pembayaran)
   get bankInfo() {
     return process.env.BANK_TRANSFER_INFO ?? "Hubungi admin untuk informasi rekening.";

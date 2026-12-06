@@ -15,7 +15,7 @@ import { notifyRole } from "@/lib/notify";
 import { BookingError, cancelBooking, createBooking, moveBooking } from "@/lib/bookings";
 import { SlotConflictError } from "@/lib/reservations";
 import { DiscountError } from "@/lib/discounts";
-import { PaymentError, startDokuCheckout, submitProof } from "@/lib/payments";
+import { PaymentError, refreshPaymentStatus, startOnlinePayment, submitProof } from "@/lib/payments";
 import { sessionRange, wibToDate, type WetSession } from "@/lib/time";
 import type { DocumentType } from "@/generated/prisma/enums";
 
@@ -71,6 +71,8 @@ export async function uploadDocumentAction(_: ActionState, fd: FormData): Promis
   const d = parsed.data;
   const type = d.type as DocumentType;
   if ((await expiryDocTypes()).includes(type) && !d.expiresAt) return fail("Tanggal kedaluwarsa wajib diisi", { expiresAt: ["Wajib untuk dokumen ini"] });
+  // Isi file tidak dibaca otomatis (tanpa OCR): pengguna menyatakan tanggal sesuai dokumen, admin mencocokkan saat verifikasi.
+  if (d.expiresAt && fd.get("dateConfirmed") !== "1") return fail("Centang pernyataan bahwa tanggal sesuai dengan yang tertera di dokumen", { dateConfirmed: ["Wajib dicentang"] });
   const expiresAt = d.expiresAt ? new Date(d.expiresAt + "T00:00:00Z") : null;
   if (expiresAt && expiresAt < new Date()) return fail("Dokumen sudah kedaluwarsa", { expiresAt: ["Tanggal sudah lewat"] });
   const profile = await prisma.profile.findUnique({ where: { userId: me.id } });
@@ -228,17 +230,43 @@ export async function rescheduleMyBookingAction(_: ActionState, fd: FormData): P
 }
 
 // ───────────── Pembayaran ─────────────
-export async function payWithDokuAction(_: ActionState, fd: FormData): Promise<ActionState> {
+/** Bayar online lewat provider aktif: DOKU → redirect ke checkout, Mandiri → tampilkan nomor VA. */
+export async function startOnlinePaymentAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const me = await assertRole("USER");
-  let url: string;
+  const rl = await rateLimit(`pay-start:${me.id}`, 20, 3600);
+  if (!rl.ok) return fail(tooMany(rl.retryAfter));
+  const paymentId = String(fd.get("paymentId"));
+  let charge;
   try {
-    url = await startDokuCheckout(me, String(fd.get("paymentId")));
+    charge = await startOnlinePayment(me, paymentId);
   } catch (e) {
     if (e instanceof PaymentError) return fail(e.message);
     console.error(e);
     return fail("Gagal membuat pembayaran online. Coba lagi atau gunakan transfer manual.");
   }
-  redirect(url);
+  if (charge.type === "redirect") redirect(charge.url);
+  revalidatePath("/user/bookings");
+  return success(`Nomor Virtual Account ${charge.bankName}: ${charge.vaNumber}`);
+}
+
+/** Tanya status pembayaran ke bank (bila callback belum sampai). */
+export async function checkPaymentStatusAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await assertRole("USER");
+  const rl = await rateLimit(`pay-check:${me.id}`, 30, 3600);
+  if (!rl.ok) return fail(tooMany(rl.retryAfter));
+  const paymentId = String(fd.get("paymentId"));
+  const p = await prisma.payment.findUnique({ where: { id: paymentId }, include: { booking: { select: { userId: true } } } });
+  if (!p || p.booking.userId !== me.id) return fail("Tidak diizinkan");
+  try {
+    const r = await refreshPaymentStatus(paymentId, me);
+    revalidatePath("/user/bookings");
+    if (r.state === "PAID") return success("Pembayaran sudah diterima. Terima kasih!");
+    if (r.state === "EXPIRED") return fail("Nomor VA sudah kedaluwarsa.");
+    return success("Belum ada dana masuk. Bila Anda baru saja membayar, tunggu beberapa menit lalu cek lagi.");
+  } catch (e) {
+    console.error(e);
+    return fail("Status pembayaran belum bisa dicek saat ini. Coba lagi nanti.");
+  }
 }
 
 export async function uploadProofAction(_: ActionState, fd: FormData): Promise<ActionState> {

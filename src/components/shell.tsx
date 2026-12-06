@@ -46,6 +46,7 @@ export const NAV: Record<string, NavItem[]> = {
   FINANCE: [
     { href: "/finance", label: "Dashboard" },
     { href: "/finance/payments", label: "Pembayaran" },
+    { href: "/finance/reconciliation", label: "Rekonsiliasi bank" },
     { href: "/finance/invoices", label: "Invoice perusahaan" },
     { href: "/finance/refunds", label: "Refund" },
     { href: "/finance/legal", label: "Dokumen legal" },

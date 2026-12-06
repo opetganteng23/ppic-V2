@@ -117,13 +117,57 @@ async function jobInvoiceRemindersRun() {
   return jobInvoiceReminders(once);
 }
 
+/**
+ * Sinkronisasi status VA: tanya bank untuk tagihan VA yang belum lunas (termasuk yang baru
+ * kedaluwarsa ≤ 2 hari) — jaring pengaman bila callback bank tidak sampai.
+ */
+export async function jobPaymentStatusSync() {
+  const { refreshPaymentStatus } = await import("./payments");
+  const staleBefore = new Date(Date.now() - 10 * 60_000);
+  const rows = await prisma.payment.findMany({
+    where: {
+      vaNumber: { not: null },
+      status: { in: ["UNPAID", "EXPIRED", "PENDING_VALIDATION"] },
+      expiresAt: { gt: new Date(Date.now() - 2 * 86_400_000) },
+      OR: [{ lastStatusCheckAt: null }, { lastStatusCheckAt: { lt: staleBefore } }],
+    },
+    select: { id: true },
+    orderBy: { expiresAt: "asc" },
+    take: 50,
+  });
+  let paid = 0;
+  const errors: string[] = [];
+  for (const r of rows) {
+    try {
+      const s = await refreshPaymentStatus(r.id);
+      if ("result" in s && s.result && s.result !== "already-paid") paid++;
+    } catch (e) {
+      errors.push(String((e as Error).message ?? e));
+    }
+  }
+  return { checked: rows.length, paid, errors: errors.slice(0, 5) };
+}
+
+/** Rekonsiliasi otomatis mutasi kemarin (bila provider bisa menarik mutasi: mock atau API bank). */
+export async function jobBankReconciliation() {
+  const { providerForMethod } = await import("./payments");
+  const { runDailyReconciliation } = await import("./payments/reconcile");
+  const p = providerForMethod("MANDIRI_VA");
+  if (!p || !p.enabled()) return { skipped: "Mandiri VA tidak aktif" };
+  if (!(await prisma.payment.count({ where: { method: "MANDIRI_VA" } }))) return { skipped: "belum ada pembayaran VA" };
+  return runDailyReconciliation(p.fetchStatement?.bind(p), p.mode() === "mock" ? "sandbox" : "api");
+}
+
 export const JOBS = {
+  // Cek status VA dulu agar booking yang sebenarnya sudah dibayar tidak ikut kedaluwarsa.
+  "payment-status-sync": jobPaymentStatusSync,
   "expire-holds": jobExpireHolds,
   "booking-reminders": jobBookingReminders,
   "document-expiry": jobDocumentExpiry,
   "balance-reminders": jobBalanceReminders,
   "company-invoices": jobCompanyInvoicesRun,
   "invoice-reminders": jobInvoiceRemindersRun,
+  "bank-reconciliation": jobBankReconciliation,
 } as const;
 
 export async function runAll() {

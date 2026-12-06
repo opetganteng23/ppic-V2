@@ -1,0 +1,44 @@
+/**
+ * Pasangan kunci RSA KHUSUS SIMULATOR (MANDIRI_MODE=mock). BUKAN rahasia dan tidak
+ * pernah dipakai untuk bank asli: hanya agar notifikasi tiruan bisa ditandatangani
+ * "bank sandbox" dan diverifikasi endpoint callback dengan alur yang sama persis
+ * seperti produksi. Di mode sandbox/production kunci diambil dari env.
+ */
+export const MOCK_BANK_PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCUTDGfmKvSgJis
+RoNSrNFJe4piYAE8QyxHsaledCPCVWuPFkPxH+AA2KFAbFZBz448LYVyCne2ZeDH
+bzacswzVJzDnicm2G6bm0/0WiTWSycqk03grUlyijliZoE+LeM/nCQuKkeFP7yLw
+aSWyIN2Ql51P5WPRPpnrD1Wbkb3xfBIlsBB80s2A/WgEub3QMtCfKu7JFUcLnwq/
+t0nCqOXAy24UXtgSeLjirpeNEvsnuolipjUudx0OjfFIOY26S5NoLPp0nGKWrS2K
+QD4x+PpWYzey9IGsLwzFc0/FkFXSDLNQIj5F3feyaXOUj9Ez0KZGtFm43FYMvysQ
+w9KesayLAgMBAAECggEAAN95DtzHNF7mTkf4bCXxKsZ0uhTaJeX/U9dgxhLlYv2v
+gp85mO/8bgTYbibfxcb0xn7MUy+HQVDxGOYbI01xoI+VKh0VhnB1AipkZo2PUywZ
+XGKUELtwt0Q/PbZ8wWHdkFImMsxlerEzAaycxtwY45EA6IBhLSaWhOns3GoEi1PL
+kLbeV/aK6hhPCKi4+vCCmxwcvWZOltNVPXNfMQaSkVNdjnL/daj6CMj/oS0IUEIK
+uY2NlC2Vr3Q7n1kRn+WPfGkUIDLocNVqWCNA69fUUYZk0JC4CcChProEGqVJnbIl
+LVap/0z3HnSil4yDiN505UiJ6HmhMfGJVOh1xD0LgQKBgQDOI0d0jaTJDp1Jfwel
+QNsM5qzutSNb8FaDE5f3T4aG6LXcrHgfSBVHPl1SrFghnuIguiqUWF0Eb3MzLoBG
+AtXYeqPxlCyaPbCwPkSjIVoPUqyzkDPzwiFN/4vIrG4qz8DA406rxq2nT9F0rPHB
+WDOZaaF9bJljKWZrhAehQhEUTwKBgQC4K0N7rWl0GO/i5NM4V38lAU5SPsCsH+gL
+SAeYrKendvLrClXS5dKKbTehORCSMJKYaS7uuqN6JOjsF8pUpIkD8UonSqnBJVJF
+HTVMn3WFP9k9dAUq8nVXYmnHP7sQQUaAVaHf8IpujrOdKRh6AAsRdcflEBt/2nSo
+ZcuGIiKJBQKBgQCkDYWnp7aWYHAi9trh1IzAZrEIRNaAK/Td2nEd3IeGxJs/pW7w
+DlEI4wQocIqvLyBtxVtvtidJCV2YRRDHJyiDYY8qCq+4jRIaIWREo51mBnj1avU9
+sKkKxy67JSeEINUZbY3FvZekSSy7+4tnQUfHdz6TcCNevKsLNAdSeh7XlwKBgQC0
+x6sPXTLVhqD7HNkFRkYFQhnqe7TPgOZbJJJoWJqdtRJQi62hPn2D6h+gP463obxU
+pXMvXb+Y52BIWDYBDh185D6BATZO5N6z/y7RjvliGkGZpChqduOeKnlg33s1Qo38
+7ZHfa5PHYIaJL8zZ/O7gbbgRbtU/lGXM41d7zEgQLQKBgBy/LlV5x8nVT1zCkQmz
+tmBFeDYmbZmglRLgSTkEwsIaqULgszBvJ1MX6M3g8AZNsYCdnEHYg08xQkMQiAbv
+btLz5za/vb4LIecaAPrijbEA8/3bj1pFsGZl0isFwD4H0nkg1gN5Z8yed4LgNgys
+k72ChusTxC0gi40HSjxbsI5c
+-----END PRIVATE KEY-----`;
+
+export const MOCK_BANK_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlEwxn5ir0oCYrEaDUqzR
+SXuKYmABPEMsR7GpXnQjwlVrjxZD8R/gANihQGxWQc+OPC2Fcgp3tmXgx282nLMM
+1Scw54nJthum5tP9Fok1ksnKpNN4K1Jcoo5YmaBPi3jP5wkLipHhT+8i8GklsiDd
+kJedT+Vj0T6Z6w9Vm5G98XwSJbAQfNLNgP1oBLm90DLQnyruyRVHC58Kv7dJwqjl
+wMtuFF7YEni44q6XjRL7J7qJYqY1LncdDo3xSDmNukuTaCz6dJxilq0tikA+Mfj6
+VmM3svSBrC8MxXNPxZBV0gyzUCI+Rd33smlzlI/RM9CmRrRZuNxWDL8rEMPSnrGs
+iwIDAQAB
+-----END PUBLIC KEY-----`;

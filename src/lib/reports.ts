@@ -273,7 +273,7 @@ export async function buildReport(f: ReportFilter, now = new Date()) {
     const rs = receivables.filter((x) => x.overdueDays >= a.min && x.overdueDays <= a.max);
     return { label: a.label, count: rs.length, amount: rs.reduce((s, x) => s + x.amount, 0) };
   });
-  const methodLabel = (m: string | null) => (m === "DOKU" ? "DOKU (VA/kartu)" : m === "QRIS" ? "QRIS" : "Transfer manual");
+  const methodLabel = (m: string | null) => (m === "DOKU" ? "DOKU (VA/kartu)" : m === "MANDIRI_VA" ? "VA Mandiri" : m === "QRIS" ? "QRIS" : "Transfer manual");
   const byMethod = group(
     [...cashPayments.map((p) => ({ m: p.method as string, a: p.amount, inv: false })), ...paidInvoices.map((i) => ({ m: i.method ?? "TRANSFER", a: invAmount(i), inv: true }))],
     (x) => (x.inv ? [`inv:${x.m}`, `Invoice perusahaan (${methodLabel(x.m).toLowerCase()})`] : [x.m, methodLabel(x.m)]),

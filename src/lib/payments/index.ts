@@ -5,31 +5,69 @@ import { notify, notifyRole } from "../notify";
 import { env } from "../env";
 import { RULES } from "../config";
 import type { CurrentUser } from "../auth";
-import { holdSeats, SlotConflictError } from "../reservations";
-import { createPaymentRow, seatsNeeded } from "../bookings";
+import { createPaymentRow } from "../bookings";
 import { storeUpload } from "../upload";
-import { createCheckout } from "./doku";
-import { addDaysKey, wibDateKey, wibToDate, todayWib } from "../time";
+import { PaymentError, type Charge } from "./types";
+import { applyGatewayPayment, markBookingPaid } from "./core";
+import { activeProvider, providerForMethod } from "./registry";
 
-export class PaymentError extends Error {}
+export { PaymentError, ProviderNotConfiguredError } from "./types";
+export { applyGatewayPayment } from "./core";
+export { activeProvider, providerForMethod, METHOD_LABEL } from "./registry";
 
-/** Bayar lewat DOKU: buat checkout dan kembalikan URL pembayaran. */
-export async function startDokuCheckout(actor: CurrentUser, paymentId: string) {
+/**
+ * Mulai bayar online lewat provider aktif (PAYMENT_PROVIDER). DOKU → URL checkout,
+ * Mandiri → nomor VA. Memanggil lagi untuk tagihan yang sama mengembalikan VA/URL yang sudah ada.
+ */
+export async function startOnlinePayment(actor: CurrentUser, paymentId: string): Promise<Charge> {
   const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { booking: true } });
   if (p.booking.userId !== actor.id) throw new PaymentError("Tidak diizinkan");
   if (p.status !== "UNPAID" || p.expiresAt < new Date()) throw new PaymentError("Tagihan tidak bisa dibayar (sudah dibayar atau kedaluwarsa)");
-  if (!env.dokuEnabled) throw new PaymentError("Pembayaran online belum diaktifkan. Gunakan transfer manual.");
-  if (p.paymentUrl && p.method === "DOKU") return p.paymentUrl;
-  const { url } = await createCheckout({
+  const provider = activeProvider();
+  if (!provider) throw new PaymentError("Pembayaran online belum diaktifkan. Gunakan transfer manual.");
+  if (p.method === provider.method) {
+    if (p.vaNumber) return { type: "va", vaNumber: p.vaNumber, bankName: "Bank Mandiri", expiresAt: p.expiresAt };
+    if (p.paymentUrl) return { type: "redirect", url: p.paymentUrl };
+  }
+  const charge = await provider.createCharge({
+    paymentId: p.id,
     invoiceNumber: p.invoiceNumber,
     amount: p.amount,
-    dueMinutes: (p.expiresAt.getTime() - Date.now()) / 60_000,
+    expiresAt: p.expiresAt,
     customer: { name: actor.fullName, email: actor.email },
-    callbackUrl: `${env.appUrl}/user/bookings/${p.bookingId}`,
+    returnUrl: `${env.appUrl}/user/bookings/${p.bookingId}`,
   });
-  await prisma.payment.update({ where: { id: p.id }, data: { method: "DOKU", paymentUrl: url } });
-  await audit({ actor, action: "PAYMENT_DOKU_STARTED", targetType: "Payment", targetId: p.id, metadata: { amount: p.amount } });
-  return url;
+  // Bersyarat status UNPAID: bila tagihan berubah di tengah jalan, jangan timpa.
+  const n = await prisma.payment.updateMany({
+    where: { id: p.id, status: "UNPAID" },
+    data: charge.type === "va" ? { method: provider.method, vaNumber: charge.vaNumber, paymentUrl: null } : { method: provider.method, paymentUrl: charge.url },
+  });
+  if (!n.count) throw new PaymentError("Tagihan ini sudah diproses");
+  await audit({ actor, action: "PAYMENT_ONLINE_STARTED", targetType: "Payment", targetId: p.id, metadata: { provider: provider.id, mode: provider.mode(), amount: p.amount, vaNumber: charge.type === "va" ? charge.vaNumber : null } });
+  return charge;
+}
+
+/** Kompatibilitas lama. */
+export async function startDokuCheckout(actor: CurrentUser, paymentId: string) {
+  const c = await startOnlinePayment(actor, paymentId);
+  if (c.type !== "redirect") throw new PaymentError("Provider aktif bukan DOKU");
+  return c.url;
+}
+
+/**
+ * Tanya status ke provider (tombol "Cek status" dan job sinkronisasi). Menutup celah bila
+ * callback bank tidak sampai. Mengembalikan hasil applyGatewayPayment atau status provider.
+ */
+export async function refreshPaymentStatus(paymentId: string, actor?: { id: string; role: import("@/generated/prisma/enums").Role } | null) {
+  const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+  const provider = providerForMethod(p.method);
+  if (!provider?.checkStatus || (!p.vaNumber && !p.paymentUrl)) return { state: "UNKNOWN" as const };
+  if (p.status === "PAID") return { state: "PAID" as const, result: "already-paid" as const };
+  const s = await provider.checkStatus({ invoiceNumber: p.invoiceNumber, vaNumber: p.vaNumber, externalRef: p.externalRef, amount: p.amount });
+  await prisma.payment.update({ where: { id: p.id }, data: { lastStatusCheckAt: new Date() } });
+  if (s.state !== "PAID") return { state: s.state };
+  const r = await applyGatewayPayment({ method: p.method, paymentId: p.id, externalRef: s.externalRef ?? null, amount: s.paidAmount ?? null, paidAt: s.paidAt, source: "status-sync", actor });
+  return { state: s.state, result: r.result };
 }
 
 /** Upload bukti transfer/QRIS → menunggu validasi finance. Slot tidak lagi kedaluwarsa. */
@@ -81,68 +119,7 @@ export async function validatePayment(actor: CurrentUser, paymentId: string, app
   });
 }
 
-type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
-
-/** Setelah pembayaran sah: konfirmasi booking; untuk DP buat tagihan pelunasan. */
-async function markBookingPaid(tx: Tx, bookingId: string, kind: "FULL" | "DEPOSIT" | "BALANCE") {
-  if (kind === "BALANCE") return;
-  const b = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } });
-  await tx.booking.updateMany({
-    where: { id: bookingId, status: { in: ["WAIT_PAYMENT", "PAYMENT_VALIDATION"] } },
-    data: { status: "CONFIRMED", confirmedAt: new Date(), holdExpiresAt: null },
-  });
-  if (kind === "DEPOSIT") {
-    const paid = await tx.payment.aggregate({ where: { bookingId, status: "PAID" }, _sum: { amount: true } });
-    const remaining = (b.priceAmount ?? 0) - (paid._sum.amount ?? 0);
-    if (remaining > 0) {
-      // Pelunasan jatuh tempo H-7 sebelum sesi (atau besok bila sesi sudah dekat).
-      const dueKey = addDaysKey(wibDateKey(b.startAt), -7);
-      const due = dueKey > todayWib() ? wibToDate(dueKey, "23:59") : new Date(Date.now() + 86_400_000);
-      await createPaymentRow(tx, bookingId, remaining, due, "BALANCE");
-    }
-  }
-}
-
-/**
- * Notifikasi sukses dari gateway (idempotent). Bila booking sudah EXPIRED karena
- * pembayaran terlambat, coba pegang slot lagi; kalau sudah diambil orang, tandai untuk refund.
- */
+/** Kompatibilitas lama: notifikasi sukses DOKU. */
 export async function handleGatewaySuccess(invoiceNumber: string, externalRef: string | null, amount: number | null) {
-  const p = await prisma.payment.findUnique({ where: { invoiceNumber }, include: { booking: { include: { simulator: { include: { unit: true } } } } } });
-  if (!p) return "unknown-invoice";
-  if (p.status === "PAID") return "already-paid";
-  if (amount != null && amount !== p.amount) {
-    await audit({ action: "PAYMENT_AMOUNT_MISMATCH", targetType: "Payment", targetId: p.id, metadata: { expected: p.amount, got: amount } });
-    return "amount-mismatch";
-  }
-  let late = false;
-  try {
-    await prisma.$transaction(async (tx) => {
-      await tx.payment.update({ where: { id: p.id }, data: { status: "PAID", method: "DOKU", externalRef, paidAt: new Date(), validatedAt: new Date() } });
-      if (p.booking.status === "EXPIRED" && p.kind !== "BALANCE") {
-        late = true;
-        await holdSeats(tx, {
-          simulatorId: p.booking.simulatorId,
-          range: p.booking,
-          seats: seatsNeeded(p.booking, p.booking.simulator.unit.seatCount),
-          bookingId: p.bookingId,
-        });
-        await tx.booking.update({ where: { id: p.bookingId }, data: { status: "WAIT_PAYMENT" } });
-      }
-      await markBookingPaid(tx, p.bookingId, p.kind);
-    });
-  } catch (e) {
-    if (!(e instanceof SlotConflictError)) throw e;
-    // Slot sudah diambil orang lain: simpan pembayaran, ajukan refund penuh.
-    await prisma.$transaction(async (tx) => {
-      await tx.payment.update({ where: { id: p.id }, data: { status: "PAID", method: "DOKU", externalRef, paidAt: new Date() } });
-      await tx.refund.create({ data: { paymentId: p.id, amount: p.amount, policyPercent: 100, reason: "Pembayaran diterima setelah slot kedaluwarsa dan sudah terisi" } });
-    });
-    await notifyRole(["FINANCE"], { kind: "refund", link: "/finance/refunds", title: "Refund otomatis diperlukan", body: `${p.booking.code}: dibayar terlambat, slot sudah terisi` });
-    await notify({ userId: p.booking.userId, kind: "payment", link: `/user/bookings/${p.bookingId}`, title: `Pembayaran ${p.booking.code} terlambat`, body: "Slot sudah terisi orang lain. Dana Anda akan dikembalikan penuh oleh tim finance." });
-    return "late-refund";
-  }
-  await audit({ action: "PAYMENT_GATEWAY_PAID", targetType: "Payment", targetId: p.id, metadata: { externalRef, late } });
-  await notify({ userId: p.booking.userId, kind: "payment", link: `/user/bookings/${p.bookingId}`, title: `Pembayaran ${p.booking.code} berhasil`, body: "Booking Anda sudah terkonfirmasi." });
-  return "paid";
+  return (await applyGatewayPayment({ method: "DOKU", invoiceNumber, externalRef, amount, source: "callback" })).result;
 }

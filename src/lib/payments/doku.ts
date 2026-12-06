@@ -1,6 +1,8 @@
 import "server-only";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { env } from "../env";
+import type { CallbackResponse, InboundRequest, PaymentProvider } from "./types";
+import { applyGatewayPayment, findProcessedCallback, recordCallback } from "./core";
 
 /** DOKU Checkout v1 — signature HMAC-SHA256 sesuai dokumentasi DOKU. */
 const CHECKOUT_PATH = "/checkout/v1/payment";
@@ -58,3 +60,50 @@ export function verifyNotification(headers: Headers, rawBody: string): boolean {
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+// ── Adapter provider ─────────────────────────────────────────────────────
+
+
+async function dokuCallback(req: InboundRequest): Promise<CallbackResponse> {
+  if (!verifyNotification(req.headers, req.rawBody)) {
+    await recordCallback({ provider: "DOKU", eventKey: `invalid:${randomUUID()}`, signatureValid: false, result: "rejected:signature", httpStatus: 401, ip: req.ip });
+    return { status: 401, body: { ok: false } };
+  }
+  let body: { order?: { invoice_number?: string; amount?: number }; transaction?: { status?: string; original_request_id?: string } };
+  try {
+    body = JSON.parse(req.rawBody);
+  } catch {
+    return { status: 400, body: { ok: false } };
+  }
+  const status = body.transaction?.status?.toUpperCase();
+  const invoice = body.order?.invoice_number;
+  if (!invoice || status !== "SUCCESS") return { status: 200, body: { ok: true, ignored: true } };
+  const eventKey = `${invoice}:${status}`;
+  const seen = await findProcessedCallback("DOKU", eventKey);
+  if (seen) return { status: seen.httpStatus, body: seen.responseBody };
+  const amount = body.order?.amount != null ? Number(body.order.amount) : null;
+  const r = await applyGatewayPayment({ method: "DOKU", invoiceNumber: invoice, externalRef: body.transaction?.original_request_id ?? null, amount, source: "callback" });
+  const response = { ok: true, result: r.result };
+  await recordCallback({ provider: "DOKU", eventKey, paymentId: r.paymentId, invoiceNumber: invoice, amount, signatureValid: true, result: r.result, httpStatus: 200, responseBody: response, requestBody: body, ip: req.ip });
+  return { status: 200, body: response };
+}
+
+export const dokuProvider: PaymentProvider = {
+  id: "DOKU",
+  method: "DOKU",
+  label: "DOKU",
+  description: "Bayar online (VA, QRIS, kartu) via DOKU. Booking terkonfirmasi otomatis.",
+  enabled: () => env.dokuEnabled,
+  mode: () => (process.env.DOKU_ENV === "production" ? "production" : "sandbox"),
+  async createCharge(input) {
+    const { url } = await createCheckout({
+      invoiceNumber: input.invoiceNumber,
+      amount: input.amount,
+      dueMinutes: (input.expiresAt.getTime() - Date.now()) / 60_000,
+      customer: input.customer,
+      callbackUrl: input.returnUrl,
+    });
+    return { type: "redirect", url };
+  },
+  handleCallback: dokuCallback,
+};

@@ -110,6 +110,18 @@ enum PaymentMethod {
   DOKU
   TRANSFER
   QRIS
+  /// Virtual Account Bank Mandiri (host-to-host / SNAP). Lihat src/lib/payments/mandiri.
+  MANDIRI_VA
+}
+
+/// Hasil pencocokan satu baris mutasi bank vs data pembayaran sistem.
+enum ReconStatus {
+  MATCHED // cocok: dana masuk, sistem lunas, nominal sama
+  AMOUNT_MISMATCH // VA dikenal, nominal di bank berbeda
+  MISSED_CALLBACK // dana masuk di bank, sistem belum lunas (callback hilang/gagal)
+  BANK_ONLY // dana masuk ke VA yang tidak dikenal sistem
+  SYSTEM_ONLY // sistem mencatat lunas via VA, tidak ada di mutasi bank
+  DUPLICATE // VA yang sama dibayar lebih dari sekali
 }
 
 enum PaymentStatus {
@@ -530,8 +542,12 @@ model Payment {
   /// Batas bayar; lewat dari ini booking EXPIRED dan reservasi dilepas.
   expiresAt        DateTime
   invoiceNumber    String        @unique
-  externalRef      String?       @unique // id transaksi DOKU
+  externalRef      String?       @unique // id transaksi di provider (DOKU / referensi bank)
   paymentUrl       String?
+  /// Nomor Virtual Account yang diterbitkan untuk tagihan ini (satu VA per baris Payment).
+  vaNumber         String?       @unique
+  /// Kapan status terakhir dicek ke provider (job sinkronisasi status).
+  lastStatusCheckAt DateTime?
   proofKey         String? // bukti transfer di object storage
   paidAt           DateTime?
   validatedById    String?
@@ -545,9 +561,97 @@ model Payment {
   booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   validatedBy User?    @relation("PaymentValidator", fields: [validatedById], references: [id])
   refunds     Refund[]
+  callbacks   PaymentCallback[]
+  reconItems  ReconciliationItem[]
 
   @@index([bookingId])
   @@index([status, expiresAt])
+  @@index([method, status])
+}
+
+/// Log setiap callback/notifikasi dari provider pembayaran (juga yang ditolak).
+/// eventKey unik per provider = kunci idempotensi: notifikasi ulang dibalas sama persis.
+model PaymentCallback {
+  id             String   @id @default(cuid())
+  provider       String // "MANDIRI_VA" | "DOKU"
+  eventKey       String
+  paymentId      String?
+  invoiceNumber  String?
+  vaNumber       String?
+  amount         Int?
+  signatureValid Boolean
+  /// paid | already-paid | amount-mismatch | unknown-invoice | late-refund | rejected:<alasan> ...
+  result         String
+  httpStatus     Int
+  responseBody   Json?
+  requestBody    Json?
+  ip             String?
+  createdAt      DateTime @default(now())
+
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, eventKey])
+  @@index([createdAt])
+}
+
+/// Buku besar bank tiruan untuk mode MANDIRI_MODE=mock (uji tanpa API bank asli).
+model SandboxBankTxn {
+  id            String   @id @default(cuid())
+  provider      String   @default("MANDIRI_VA")
+  vaNumber      String
+  amount        Int
+  reference     String   @unique
+  paidAt        DateTime @default(now())
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  @@index([paidAt])
+  @@index([vaNumber])
+}
+
+/// Satu kali rekonsiliasi (impor laporan mutasi bank / tarik otomatis).
+model ReconciliationRun {
+  id            String   @id @default(cuid())
+  provider      String   @default("MANDIRI_VA")
+  periodStart   DateTime @db.Date
+  periodEnd     DateTime @db.Date
+  source        String // "upload" | "api" | "sandbox"
+  fileName      String?
+  fileSha256    String?
+  lineCount     Int      @default(0)
+  matchedCount  Int      @default(0)
+  issueCount    Int      @default(0)
+  bankTotal     Int      @default(0)
+  systemTotal   Int      @default(0)
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  items ReconciliationItem[]
+
+  @@index([createdAt])
+}
+
+model ReconciliationItem {
+  id          String      @id @default(cuid())
+  runId       String
+  status      ReconStatus
+  paymentId   String?
+  vaNumber    String?
+  bankAmount  Int?
+  systemAmount Int?
+  bankRef     String?
+  bankTxnAt   DateTime?
+  description String?
+  raw         Json?
+  /// Selisih yang sudah ditindaklanjuti finance (catatan wajib, tercatat di audit log).
+  resolvedAt  DateTime?
+  resolvedById String?
+  resolveNote String?
+
+  run     ReconciliationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  payment Payment?          @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([runId, status])
 }
 
 model LegalDocument {

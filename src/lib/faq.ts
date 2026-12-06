@@ -15,7 +15,7 @@ T: Berapa lama batas pembayaran?
 J: 24 jam setelah booking siap dibayar. Bila lewat, jadwal otomatis dilepas.
 
 T: Metode pembayaran apa saja?
-J: Pembayaran online via DOKU (virtual account, QRIS, kartu) atau transfer bank/QRIS manual dengan unggah bukti bayar.
+J: Pembayaran lewat Virtual Account (terverifikasi otomatis) atau transfer bank/QRIS manual dengan unggah bukti bayar.
 
 T: Bisakah membatalkan atau memindah jadwal?
 J: Bisa sendiri lewat halaman booking sampai H-3 sebelum sesi. Besaran refund mengikuti kebijakan refund yang berlaku (lihat bagian katalog).
