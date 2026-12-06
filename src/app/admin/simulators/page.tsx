@@ -25,7 +25,7 @@ export default async function SimulatorsPage() {
           <p className="mb-3 text-sm text-slate-500">Kursi dan jadwal milik unit. FFS dan FTD hanyalah mode booking pada unit yang sama: satu sesi hanya bisa dipakai satu mode, wet maksimal 2 orang, dry memakai seluruh unit.</p>
           <div className="space-y-3">
             {units.map((u) => (
-              <ActionForm key={u.id} action={saveUnitAction} className="grid items-start gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              <ActionForm feedback="toast" key={u.id} action={saveUnitAction} className="grid items-start gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 <input type="hidden" name="unitId" value={u.id} />
                 <Input name="code" label="Kode" defaultValue={u.code} />
                 <div className="sm:col-span-2"><Input name="name" label="Nama" defaultValue={u.name} /></div>
@@ -37,7 +37,7 @@ export default async function SimulatorsPage() {
                 </div>
               </ActionForm>
             ))}
-            <ActionForm action={saveUnitAction} resetOnSuccess className="grid items-start gap-2 space-y-0 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <ActionForm feedback="toast" action={saveUnitAction} resetOnSuccess className="grid items-start gap-2 space-y-0 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               <Input name="code" label="Kode unit baru" placeholder="B737-2" />
               <div className="sm:col-span-2"><Input name="name" label="Nama" /></div>
               <Select name="category" label="Pesawat" options={CAT} />
@@ -49,7 +49,7 @@ export default async function SimulatorsPage() {
         <Card title="Mode booking (FFS / FTD)">
           <div className="space-y-3">
             {sims.map((s) => (
-              <ActionForm key={s.id} action={saveSimulatorAction} className="grid items-start gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+              <ActionForm feedback="toast" key={s.id} action={saveSimulatorAction} className="grid items-start gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
                 <input type="hidden" name="simulatorId" value={s.id} />
                 <Input name="code" label="Kode" defaultValue={s.code} />
                 <div className="sm:col-span-2"><Input name="name" label="Nama" defaultValue={s.name} /></div>
@@ -63,7 +63,7 @@ export default async function SimulatorsPage() {
               </ActionForm>
             ))}
             {units.length > 0 && (
-              <ActionForm action={saveSimulatorAction} resetOnSuccess className="grid items-start gap-2 space-y-0 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+              <ActionForm feedback="toast" action={saveSimulatorAction} resetOnSuccess className="grid items-start gap-2 space-y-0 rounded-lg border border-dashed border-slate-300 p-3 dark:border-slate-700 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
                 <Input name="code" label="Kode baru" placeholder="B737-FTD" />
                 <div className="sm:col-span-2"><Input name="name" label="Nama" /></div>
                 <Select name="unitId" label="Unit" options={unitOptions} />
@@ -76,7 +76,7 @@ export default async function SimulatorsPage() {
         </Card>
         <div className="grid gap-6 lg:grid-cols-2">
           <Card title="Jadwalkan maintenance / downtime">
-            <ActionForm action={addMaintenanceAction} resetOnSuccess>
+            <ActionForm feedback="toast" action={addMaintenanceAction} resetOnSuccess>
               <Select name="unitId" label="Unit (FFS & FTD ikut terkunci)" options={unitOptions} />
               <div className="grid grid-cols-2 gap-2">
                 <Input name="startDate" type="date" label="Tanggal mulai" defaultValue={todayWib()} required />

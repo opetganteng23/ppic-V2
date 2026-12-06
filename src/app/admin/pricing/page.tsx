@@ -15,7 +15,7 @@ export default async function PricingPage() {
     prisma.discountCode.findMany({ orderBy: { createdAt: "desc" } }),
   ]);
   const programForm = (p?: (typeof programs)[number]) => (
-    <ActionForm key={p?.id ?? "new"} action={saveProgramAction} resetOnSuccess={!p} className="grid items-start gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+    <ActionForm feedback="toast" key={p?.id ?? "new"} action={saveProgramAction} resetOnSuccess={!p} className="grid items-start gap-2 space-y-0 rounded-lg border border-slate-200 p-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
       {p && <input type="hidden" name="programId" value={p.id} />}
       <Select name="category" label="Pesawat" defaultValue={p?.category} options={[{ value: "BOEING", label: "Boeing" }, { value: "AIRBUS", label: "Airbus" }]} />
       <Input name="code" label="Kode" defaultValue={p?.code} placeholder="B737-PPC" />
@@ -61,7 +61,7 @@ export default async function PricingPage() {
             </Table>
           </Card>
           <Card title="Buat / ubah kode">
-            <ActionForm action={saveDiscountAction} resetOnSuccess>
+            <ActionForm feedback="toast" action={saveDiscountAction} resetOnSuccess>
               <Input name="code" label="Kode" required />
               <Input name="description" label="Keterangan" />
               <div className="grid grid-cols-2 gap-2">

@@ -4,6 +4,7 @@ import { createContext, useActionState, useContext, useEffect, useRef, useState,
 import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/form";
 import { cn } from "./ui";
+import { Toast, useToast } from "./toast";
 
 /** Batas ukuran unggahan (sama dengan MAX_UPLOAD_BYTES di server). Dicek di browser supaya tidak berakhir di halaman "Terjadi kesalahan". */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -12,8 +13,10 @@ type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
 
 /** Form yang menampilkan pesan error/sukses dari server action. */
 /** Konfirmasi ditangani global oleh <ConfirmGuard>: `confirm` = pesan khusus, `noConfirm` = lewati (mis. login). */
-export function ActionForm({ action, children, className, resetOnSuccess, confirm, noConfirm }: { action: Action; children: ReactNode; className?: string; resetOnSuccess?: boolean; confirm?: string; noConfirm?: boolean }) {
+/** `feedback="toast"`: pesan sukses/gagal tampil sebagai toast melayang (tidak menggeser field), untuk form baris/grid. */
+export function ActionForm({ action, children, className, resetOnSuccess, confirm, noConfirm, feedback = "inline" }: { action: Action; children: ReactNode; className?: string; resetOnSuccess?: boolean; confirm?: string; noConfirm?: boolean; feedback?: "inline" | "toast" }) {
   const [state, formAction] = useActionState(action, null);
+  const [toast, closeToast] = useToast(feedback === "toast" ? state : null);
   const ref = useRef<HTMLFormElement>(null);
   const [clientError, setClientError] = useState("");
   useEffect(() => {
@@ -37,9 +40,10 @@ export function ActionForm({ action, children, className, resetOnSuccess, confir
       data-confirm={confirm}
       data-no-confirm={noConfirm ? "" : undefined}
     >
-      {clientError && <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-950 dark:text-red-300">{clientError}</div>}
-      {state?.error && <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-950 dark:text-red-300">{state.error}</div>}
-      {state?.ok && state.message && <div role="status" className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300">{state.message}</div>}
+      {feedback === "toast" && <Toast message={clientError ? { ok: false, text: clientError } : toast} onClose={() => (clientError ? setClientError("") : closeToast())} />}
+      {feedback === "inline" && clientError && <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-950 dark:text-red-300">{clientError}</div>}
+      {feedback === "inline" && state?.error && <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-950 dark:text-red-300">{state.error}</div>}
+      {feedback === "inline" && state?.ok && state.message && <div role="status" className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300">{state.message}</div>}
       <FieldErrorsContext state={state}>{children}</FieldErrorsContext>
     </form>
   );
@@ -69,9 +73,36 @@ export function Field({ label, name, hint, children }: { label: string; name: st
 }
 
 export function Input({ label, name, hint, ...rest }: { label: string; name: string; hint?: ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
+  if (rest.type === "password") return <PasswordInput label={label} name={name} hint={hint} {...rest} />;
   return (
     <Field label={label} name={name} hint={hint}>
       <input name={name} className={inputCls} {...rest} />
+    </Field>
+  );
+}
+
+/** Input kata sandi dengan tombol mata untuk menampilkan/menyembunyikan isinya. */
+export function PasswordInput({ label, name, hint, className, ...rest }: { label: string; name: string; hint?: ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  return (
+    <Field label={label} name={name} hint={hint}>
+      <span className="relative block">
+        <input name={name} {...rest} type={show ? "text" : "password"} className={cn(inputCls, "pr-11", className)} />
+        <button
+          type="button"
+          onClick={() => setShow((v) => !v)}
+          aria-label={show ? `Sembunyikan ${label.toLowerCase()}` : `Tampilkan ${label.toLowerCase()}`}
+          aria-pressed={show}
+          title={show ? "Sembunyikan" : "Tampilkan"}
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-500 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-slate-400 dark:hover:text-slate-200"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+            <circle cx="12" cy="12" r="3" />
+            {show && <path d="M3 3l18 18" />}
+          </svg>
+        </button>
+      </span>
     </Field>
   );
 }
