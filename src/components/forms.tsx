@@ -1,9 +1,12 @@
 "use client";
 
-import { createContext, useActionState, useContext, useEffect, useRef, type ReactNode } from "react";
+import { createContext, useActionState, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import type { ActionState } from "@/lib/form";
 import { cn } from "./ui";
+
+/** Batas ukuran unggahan (sama dengan MAX_UPLOAD_BYTES di server). Dicek di browser supaya tidak berakhir di halaman "Terjadi kesalahan". */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
 
@@ -12,6 +15,7 @@ type Action = (prev: ActionState, fd: FormData) => Promise<ActionState>;
 export function ActionForm({ action, children, className, resetOnSuccess, confirm, noConfirm }: { action: Action; children: ReactNode; className?: string; resetOnSuccess?: boolean; confirm?: string; noConfirm?: boolean }) {
   const [state, formAction] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
+  const [clientError, setClientError] = useState("");
   useEffect(() => {
     if (state?.ok && resetOnSuccess) ref.current?.reset();
   }, [state, resetOnSuccess]);
@@ -19,10 +23,21 @@ export function ActionForm({ action, children, className, resetOnSuccess, confir
     <form
       ref={ref}
       action={formAction}
+      onChange={() => clientError && setClientError("")}
+      onSubmit={(e) => {
+        const big = Array.from(e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="file"]'))
+          .flatMap((i) => Array.from(i.files ?? []))
+          .find((f) => f.size > MAX_FILE_BYTES);
+        if (big) {
+          e.preventDefault();
+          setClientError(`File "${big.name}" berukuran ${(big.size / 1048576).toFixed(1)} MB. Ukuran maksimal 5 MB: kecilkan atau kompres file, lalu pilih lagi.`);
+        }
+      }}
       className={cn("space-y-4", className)}
       data-confirm={confirm}
       data-no-confirm={noConfirm ? "" : undefined}
     >
+      {clientError && <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-950 dark:text-red-300">{clientError}</div>}
       {state?.error && <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-950 dark:text-red-300">{state.error}</div>}
       {state?.ok && state.message && <div role="status" className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300">{state.message}</div>}
       <FieldErrorsContext state={state}>{children}</FieldErrorsContext>

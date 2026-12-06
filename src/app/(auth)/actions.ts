@@ -9,14 +9,14 @@ import { rateLimit, tooMany } from "@/lib/rate-limit";
 import { clientInfo } from "@/lib/request";
 import { consumeOtp, issueOtp } from "@/lib/otp";
 import { audit } from "@/lib/audit";
-import { AREA_ROLES, ROLE_HOME } from "@/lib/session";
+import { AREA_ROLES, ROLE_HOME, safeNextPath } from "@/lib/session";
+import { findDuplicateCompany, tidyCompanyName } from "@/lib/company-name";
 import { fail, formObject, success, zodFail, type ActionState } from "@/lib/form";
 
-const safeNext = (n: string | undefined) => (n && n.startsWith("/") && !n.startsWith("//") ? n : null);
 
 /** Tujuan sebelum login hanya diikuti bila peran akun ini boleh membukanya; selain itu ke beranda perannya. */
 function nextFor(role: keyof typeof ROLE_HOME, next: string | undefined) {
-  const n = safeNext(next);
+  const n = safeNextPath(next);
   if (!n) return null;
   const path = new URL(n, "http://x").pathname;
   const area = Object.keys(AREA_ROLES).find((a) => path === a || path.startsWith(a + "/"));
@@ -53,9 +53,9 @@ export async function registerAction(_: ActionState, fd: FormData): Promise<Acti
   // Jalur perusahaan: pendaftar menjadi PIC/manajer perusahaan baru (status DRAFT, lengkapi dokumen lalu ajukan verifikasi).
   let companyId: string | null = null;
   if (d.registrationType === "COMPANY") {
-    const taken = await prisma.company.findFirst({ where: { name: { equals: d.companyName!, mode: "insensitive" } } });
+    const taken = findDuplicateCompany(d.companyName!, await prisma.company.findMany({ select: { id: true, name: true } }));
     if (taken) return fail("Perusahaan ini sudah terdaftar. Minta PIC perusahaan Anda atau admin PPI Curug menambahkan akun Anda sebagai anggota.", { companyName: ["Sudah terdaftar"] });
-    companyId = (await prisma.company.create({ data: { name: d.companyName!, kind: d.companyKind ?? "OTHER", status: "DRAFT", picName: d.fullName, picTitle: d.picTitle || null, picPhone: d.phone || null, billingEmail: d.email } })).id;
+    companyId = (await prisma.company.create({ data: { name: tidyCompanyName(d.companyName!), kind: d.companyKind ?? "OTHER", status: "DRAFT", picName: d.fullName, picTitle: d.picTitle || null, picPhone: d.phone || null, billingEmail: d.email } })).id;
   }
   const user = await prisma.user.create({
     data: {

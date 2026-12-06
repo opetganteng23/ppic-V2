@@ -61,10 +61,10 @@ export function Legend() {
   );
 }
 
-export function OpsCalendarView({ units, initialUnitId, isAdmin }: { units: Unit[]; initialUnitId?: string; isAdmin: boolean }) {
+export function OpsCalendarView({ units, initialUnitId, initialDate, initialOpenId, isAdmin }: { units: Unit[]; initialUnitId?: string; initialDate?: string; initialOpenId?: string; isAdmin: boolean }) {
   const [unitId, setUnitId] = useState(initialUnitId ?? units[0]?.id ?? "");
   const [view, setView] = useState<View>("week");
-  const [anchor, setAnchor] = useState(todayKey());
+  const [anchor, setAnchor] = useState(initialDate ?? todayKey());
   const [rangeFrom, setRangeFrom] = useState(todayKey());
   const [rangeTo, setRangeTo] = useState(addDays(todayKey(), 13));
   const [data, setData] = useState<OpsCalendar | null>(null);
@@ -123,6 +123,17 @@ export function OpsCalendarView({ units, initialUnitId, isAdmin }: { units: Unit
   useEffect(() => {
     reload();
   }, [reload]);
+
+  // Tautan dalam (mis. dari peringatan "belum punya instruktur"): buka rincian item sekali setelah data termuat.
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (!initialOpenId || openedRef.current || !data) return;
+    const it = data.items.find((x) => x.id === initialOpenId);
+    if (it) {
+      openedRef.current = true;
+      setDialog({ kind: "item", item: it });
+    }
+  }, [data, initialOpenId]);
 
   useEffect(() => {
     if (!toast) return;

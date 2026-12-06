@@ -41,6 +41,23 @@ export async function verifySession(token: string | undefined): Promise<SessionP
   }
 }
 
+/**
+ * Tujuan setelah login (?next=) hanya boleh berupa path di situs ini.
+ * Menolak URL absolut, "//host", "/\\host" (browser menganggapnya "//host"), skema javascript:, dan karakter kontrol.
+ */
+export function safeNextPath(n: string | null | undefined): string | null {
+  if (!n || n.length > 2000) return null;
+  if (!n.startsWith("/") || n.startsWith("//")) return null;
+  if (/[\\\u0000-\u001f\u007f]/.test(n)) return null;
+  try {
+    const u = new URL(n, "http://internal.invalid");
+    if (u.origin !== "http://internal.invalid") return null;
+  } catch {
+    return null;
+  }
+  return n;
+}
+
 /** Area UI per role. ADMIN boleh membuka semua area staf. */
 export const ROLE_HOME: Record<Role, string> = {
   USER: "/user",

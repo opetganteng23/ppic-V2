@@ -19,6 +19,7 @@ import { isReservedEmail, isShielded, SHIELDED_MESSAGE } from "@/lib/super-admin
 import { isSuperAdmin } from "@/lib/log-gate";
 import { sessionRange, wibToDate, type WetSession } from "@/lib/time";
 import { applySuggestion, relocateBookings } from "@/lib/scheduling-assistant";
+import { findDuplicateCompany, tidyCompanyName } from "@/lib/company-name";
 
 function handle(e: unknown): ActionState {
   if (e instanceof BookingError || e instanceof SlotConflictError || e instanceof InstructorConflictError || e instanceof DiscountError) return fail(e.message);
@@ -327,7 +328,7 @@ export async function saveCompanyAction(_: ActionState, fd: FormData): Promise<A
   const me = await assertRole("ADMIN");
   const id = str(fd, "companyId");
   const data = {
-    name: str(fd, "name"),
+    name: tidyCompanyName(str(fd, "name")),
     kind: (["AIRLINE", "ATO", "OTHER"].includes(str(fd, "kind")) ? str(fd, "kind") : "OTHER") as "AIRLINE" | "ATO" | "OTHER",
     npwp: str(fd, "npwp") || null,
     address: str(fd, "address") || null,
@@ -336,6 +337,7 @@ export async function saveCompanyAction(_: ActionState, fd: FormData): Promise<A
     ...(fd.has("picName") ? { picName: str(fd, "picName") || null, picTitle: str(fd, "picTitle") || null, picPhone: str(fd, "picPhone") || null } : {}),
   };
   if (data.name.length < 2) return fail("Nama perusahaan wajib diisi");
+  if (findDuplicateCompany(data.name, await prisma.company.findMany({ select: { id: true, name: true } }), id || undefined)) return fail("Nama perusahaan sudah ada (huruf besar/kecil, spasi, dan tanda baca diabaikan)");
   try {
     const before = id ? await prisma.company.findUnique({ where: { id } }) : null;
     const c = id ? await prisma.company.update({ where: { id }, data }) : await prisma.company.create({ data });

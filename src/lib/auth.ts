@@ -42,7 +42,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
 export async function requireUser(): Promise<CurrentUser> {
   const u = await getCurrentUser();
-  if (!u) redirect("/login");
+  if (!u) {
+    // Cookie masih ada tapi sesi sudah dicabut (akun dinonaktifkan / password diganti): minta proxy menghapusnya,
+    // kalau tidak /login akan mengembalikan pengguna ke sini terus-menerus (loop pengalihan).
+    const hadCookie = Boolean((await cookies()).get(SESSION_COOKIE)?.value);
+    redirect(hadCookie ? "/login?expired=1" : "/login");
+  }
   if (!u.emailVerified) redirect("/verify-email");
   return u;
 }

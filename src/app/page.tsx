@@ -24,7 +24,8 @@ const DEVICE_INFO: Record<string, string> = {
 /** Popup detail saat item katalog di-hover / difokus (tanpa JS, aman untuk server component). */
 function DetailPopover({ title, badge, rows, note }: { title: string; badge: string; rows: [string, string][]; note?: string }) {
   return (
-    <div role="tooltip" className="pointer-events-none invisible absolute left-0 right-0 top-full z-30 mt-2 translate-y-1 rounded-2xl border border-slate-200 bg-white p-4 text-left opacity-0 shadow-xl shadow-brand-900/10 transition duration-200 group-hover/item:visible group-hover/item:translate-y-0 group-hover/item:opacity-100 group-focus-within/item:visible group-focus-within/item:translate-y-0 group-focus-within/item:opacity-100 sm:min-w-72">
+    <div role="tooltip" className="pointer-events-none invisible absolute left-0 right-0 top-full z-30 -mt-1 translate-y-1 pt-3 text-left opacity-0 transition duration-200 group-hover/item:pointer-events-auto group-hover/item:visible group-hover/item:translate-y-0 group-hover/item:opacity-100 group-focus-within/item:pointer-events-auto group-focus-within/item:visible group-focus-within/item:translate-y-0 group-focus-within/item:opacity-100 sm:min-w-72">
+     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-brand-900/10">
       <div className="flex items-start justify-between gap-2">
         <div className="text-sm font-semibold text-navy-900">{title}</div>
         <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">{badge}</span>
@@ -38,7 +39,11 @@ function DetailPopover({ title, badge, rows, note }: { title: string; badge: str
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-[11px] text-brand-700">Masuk akun untuk melihat harga & booking →</p>
+      <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+        <Link href="/login?next=/user/booking/new" className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800">Masuk untuk lihat harga & booking</Link>
+        <Link href="/register" className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Daftar</Link>
+      </div>
+     </div>
     </div>
   );
 }
@@ -78,9 +83,9 @@ export default async function Home() {
                 <Link href="/register" className="group inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-700/25 transition hover:-translate-y-0.5 hover:bg-brand-800">
                   Booking sekarang
                 </Link>
-                <Link href="#jadwal" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-navy-900 shadow-sm transition hover:border-brand-300 hover:bg-brand-50">
+                <a href="#jadwal" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-navy-900 shadow-sm transition hover:border-brand-300 hover:bg-brand-50">
                   <Icon name="calendar" className="h-4 w-4" /> Lihat jadwal kosong
-                </Link>
+                </a>
               </div>
               <dl className="animate-fade-up mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-slate-200 pt-6 [animation-delay:320ms]">
                 <div><dt className="text-xs text-slate-500">Simulator</dt><dd className="mt-1 text-2xl font-semibold text-navy-900">{simulators.length}</dd></div>

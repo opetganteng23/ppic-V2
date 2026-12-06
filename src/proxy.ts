@@ -38,6 +38,8 @@ export async function proxy(req: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
   const next = NextResponse.next({ request: { headers: requestHeaders } });
   next.headers.set("Content-Security-Policy", csp);
+  // Sesi yang sudah dicabut server (lihat requireUser) dibuang di sini.
+  if (req.nextUrl.pathname === "/login" && req.nextUrl.searchParams.get("expired") === "1") next.cookies.delete(SESSION_COOKIE);
   return next;
 }
 
@@ -56,7 +58,8 @@ async function gate(req: NextRequest) {
   if (session && !session.ev && isPrivate) return NextResponse.redirect(new URL("/verify-email", req.url));
   if (session && pathname === "/dashboard") return NextResponse.redirect(new URL(ROLE_HOME[session.role], req.url));
   if (session && area && !AREA_ROLES[area].includes(session.role)) return NextResponse.redirect(new URL(ROLE_HOME[session.role], req.url));
-  if (session?.ev && (pathname === "/login" || pathname === "/register")) return NextResponse.redirect(new URL(ROLE_HOME[session.role], req.url));
+  const expired = pathname === "/login" && req.nextUrl.searchParams.get("expired") === "1";
+  if (session?.ev && !expired && (pathname === "/login" || pathname === "/register")) return NextResponse.redirect(new URL(ROLE_HOME[session.role], req.url));
   return NextResponse.next();
 }
 

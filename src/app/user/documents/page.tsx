@@ -78,6 +78,10 @@ export default async function DocumentsPage() {
               <Input type="date" name="expiresAt" label="Berlaku sampai" hint="* wajib untuk dokumen bertanda bintang" />
             </div>
             <Input type="file" name="file" label="File" accept=".pdf,.png,.jpg,.jpeg" required hint="PDF/PNG/JPG, maks 5 MB" />
+            <label className="flex items-start gap-2 text-xs text-slate-600">
+              <input type="checkbox" name="dateConfirmed" value="1" className="mt-0.5" />
+              <span>Saya menyatakan tanggal terbit/berlaku di atas sama dengan yang tertera pada file dokumen. Admin akan mencocokkannya saat verifikasi; dokumen yang tanggalnya tidak sesuai ditolak.</span>
+            </label>
             <SubmitButton>Unggah</SubmitButton>
           </ActionForm>
           <p className="mt-3 text-xs text-slate-500">Mengunggah dokumen jenis yang sama akan menggantikan versi sebelumnya dan perlu diverifikasi ulang. Anda akan diingatkan 30, 14, 7, dan 1 hari sebelum dokumen kedaluwarsa.</p>

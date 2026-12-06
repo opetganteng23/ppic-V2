@@ -54,7 +54,11 @@ export function FilterBar({ base, fields, size }: { base: string; fields: Field[
       </div>
       {more.length > 0 && (
         <details className="mt-2" open={moreActive > 0}>
-          <summary className="inline-block cursor-pointer text-sm font-medium text-brand-700">Filter lainnya{moreActive > 0 ? ` (${moreActive} aktif)` : ""}</summary>
+          <summary className="inline-flex cursor-pointer select-none items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:border-brand-300 hover:bg-brand-50 [&::-webkit-details-marker]:hidden">
+            <svg viewBox="0 0 20 20" className="h-4 w-4 text-brand-700" fill="currentColor" aria-hidden="true"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11a1.5 1.5 0 0 1 1.1 2.52L12 10.6V16a1 1 0 0 1-1.45.9l-2-1A1 1 0 0 1 8 15v-4.4L3.4 5.52A1.5 1.5 0 0 1 3 4.5Z" /></svg>
+            Filter lainnya{moreActive > 0 ? ` (${moreActive} aktif)` : ""}
+            <span className="text-xs text-slate-400">klik untuk membuka</span>
+          </summary>
           <div className="mt-3 grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-4">
             {more.map((f) => <Control key={f.name} f={f} />)}
           </div>

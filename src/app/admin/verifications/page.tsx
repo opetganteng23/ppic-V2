@@ -38,7 +38,7 @@ export default async function VerificationsPage() {
                 <div className="mb-3 flex flex-wrap justify-between gap-2 text-sm">
                   <div>
                     <div className="font-medium">{DOC_LABEL[d.type]} — <Link href={`/admin/users/${d.profile.userId}`} className="text-brand-700 hover:underline">{d.profile.fullName}</Link></div>
-                    <div className="text-slate-500">No. {d.documentNumber ?? "-"} · berlaku s/d {fmtShortDate(d.expiresAt)} · diunggah {fmtDateTime(d.createdAt)}</div>
+                    <div className="text-slate-500">No. {d.documentNumber ?? "-"} · berlaku s/d <b>{fmtShortDate(d.expiresAt)}</b> (cocokkan dengan file) · diunggah {fmtDateTime(d.createdAt)}</div>
                   </div>
                   <a href={`/api/files/document/${d.id}`} target="_blank" className="text-brand-700 hover:underline">Buka file ({d.fileName})</a>
                 </div>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 import { Badge, Card, PageHeader, Stat, Table, Td } from "@/components/ui";
-import { actualHours, actualRange, addDaysKey, fmtDateTime, fmtRange, todayWib, wibToDate } from "@/lib/time";
+import { actualHours, actualRange, addDaysKey, fmtDateTime, fmtRange, todayWib, wibDateKey, wibToDate } from "@/lib/time";
 
 export const metadata = { title: "Tamu & kunjungan" };
 
@@ -52,7 +52,7 @@ export default async function GuestsPage({ searchParams }: PageProps<"/ops/guest
             return (
               <tr key={r.id} className={r.cancelledAt ? "opacity-50" : ""}>
                 <Td>
-                  <Link className="font-medium text-brand-700 hover:underline" href={`/ops?unit=${r.unitId}`}>{fmtRange(r.startAt, r.endAt)}</Link>
+                  <Link className="font-medium text-brand-700 hover:underline" href={`/ops?unit=${r.unitId}&date=${wibDateKey(r.startAt)}&open=${r.id}`}>{fmtRange(r.startAt, r.endAt)}</Link>
                   {r.cancelledAt && <div className="mt-1"><Badge tone="gray">Dibatalkan: {r.cancelReason}</Badge></div>}
                 </Td>
                 <Td>{r.unit.code} · {r.simulator.deviceType}</Td>

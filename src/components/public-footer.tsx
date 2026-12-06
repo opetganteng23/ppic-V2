@@ -12,9 +12,9 @@ export function PublicFooter() {
         <div className="text-sm">
           <div className="mb-3 font-semibold text-slate-900">Layanan</div>
           <ul className="space-y-2 text-slate-500">
-            <li><Link href="/#katalog" className="hover:text-brand-700">Dry lease</Link></li>
-            <li><Link href="/#katalog" className="hover:text-brand-700">Wet lease & training</Link></li>
-            <li><Link href="/#jadwal" className="hover:text-brand-700">Jadwal kosong</Link></li>
+            <li><a href="/#katalog" className="hover:text-brand-700">Dry lease</a></li>
+            <li><a href="/#katalog" className="hover:text-brand-700">Wet lease & training</a></li>
+            <li><a href="/#jadwal" className="hover:text-brand-700">Jadwal kosong</a></li>
           </ul>
         </div>
         <div className="text-sm">

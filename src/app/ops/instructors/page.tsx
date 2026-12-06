@@ -63,7 +63,7 @@ export default async function InstructorAvailabilityPage({ searchParams }: PageP
             <b>{unstaffed.length} sesi wet minggu ini belum punya instruktur:</b>
             <ul className="mt-1 list-disc pl-5">
               {unstaffed.map((b) => (
-                <li key={b.id}><Link className="underline" href={`/ops?unit=${b.simulator.unitId}`}>{b.code}</Link> · {fmtRange(b.startAt, b.endAt)} · {b.simulator.unit.code} {b.simulator.deviceType} · {b.program?.name} · {b.user.profile?.fullName ?? b.user.username}</li>
+                <li key={b.id}><Link className="underline" href={`/ops?unit=${b.simulator.unitId}&date=${wibDateKey(b.startAt)}&open=${b.id}`}>{b.code}</Link> · {fmtRange(b.startAt, b.endAt)} · {b.simulator.unit.code} {b.simulator.deviceType} · {b.program?.name} · {b.user.profile?.fullName ?? b.user.username}</li>
               ))}
             </ul>
           </Alert>
