@@ -1,4 +1,6 @@
-# PPIC v2 — Master Technical Specification
+# SAFE AI Flight Simulator Management System — Master Technical Specification
+
+> Nama resmi sistem: SAFE AI (Secure, Accountable, Fair, Explainable). Nama kode internal repo tetap `ppic-V2`.
 
 Versi dokumen: 2026-11-28 · Sumber: kode di repo `ppic-V2` (branch `main`)
 
@@ -6,7 +8,7 @@ Versi dokumen: 2026-11-28 · Sumber: kode di repo `ppic-V2` (branch `main`)
 
 ## 1. Overview
 
-PPIC v2 adalah sistem pemesanan simulator penerbangan PPI Curug, dibangun ulang dari nol. Sistem menangani booking simulator (Boeing/Airbus, FFS/FTD), verifikasi peserta dan perusahaan, pembayaran, penugasan instruktur, invoice perusahaan, laporan, serta chat bantuan berbasis AI.
+SAFE AI (kode internal PPIC v2) adalah sistem pemesanan simulator penerbangan PPI Curug, dibangun ulang dari nol. Sistem menangani booking simulator (Boeing/Airbus, FFS/FTD), verifikasi peserta dan perusahaan, pembayaran, penugasan instruktur, invoice perusahaan, laporan, serta chat bantuan berbasis AI.
 
 **Prinsip inti penjadwalan:** tidak ada "status slot" yang disimpan. Kursi simulator dianggap terisi hanya bila ada `Reservation` aktif (`releasedAt IS NULL`) yang overlap. Database menolak bentrok lewat exclusion constraint `btree_gist`. Pindah jadwal/batal = set `releasedAt` di reservasi lama + buat yang baru dalam satu transaksi, sehingga slot lama langsung tersedia lagi.
 

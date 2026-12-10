@@ -36,7 +36,7 @@ export const env = {
       port: Number(process.env.SMTP_PORT ?? 465),
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
-      from: process.env.SMTP_FROM ?? "PPI Curug Simulator <no-reply@localhost>",
+      from: process.env.SMTP_FROM ?? "SAFE AI Flight Simulator <no-reply@localhost>",
     };
   },
   // Object storage (S3 / Cloudflare R2)

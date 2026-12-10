@@ -21,7 +21,7 @@ export async function renderInvoicePdf(paymentId: string) {
   const text = (t: string, x: number, size = 10, f = font, color = rgb(0.1, 0.1, 0.1)) => page.drawText(t, { x, y, size, font: f, color });
   const right = (t: string, xr: number, size = 10, f = font) => page.drawText(t, { x: xr - f.widthOfTextAtSize(t, size), y, size, font: f });
 
-  text("PPI CURUG — SIMULATOR TRAINING", 50, 14, bold, rgb(0.11, 0.3, 0.85));
+  text("SAFE AI FLIGHT SIMULATOR MANAGEMENT SYSTEM", 50, 14, bold, rgb(0.11, 0.3, 0.85));
   right(paid ? "KUITANSI" : "INVOICE", 545, 18, bold);
   y -= 16;
   text("Politeknik Penerbangan Indonesia Curug, Tangerang, Banten", 50, 9);

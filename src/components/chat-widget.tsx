@@ -19,7 +19,7 @@ function store(key: string, value?: string) {
 
 function BotTab({ onOperator }: { onOperator: () => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: "assistant", content: "Halo! Saya asisten otomatis simulator PPI Curug. Tanyakan soal program, harga, dokumen, atau cara booking. Butuh manusia? Pilih tab Chat operator." },
+    { role: "assistant", content: "Halo! Saya asisten otomatis SAFE AI Flight Simulator Management System PPI Curug. Tanyakan soal program, harga, dokumen, atau cara booking. Butuh manusia? Pilih tab Chat operator." },
   ]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -142,7 +142,7 @@ export function ChatWidget() {
       {open ? (
         <div className="flex h-[30rem] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center justify-between bg-brand-700 px-4 py-2 text-white">
-            <span className="text-sm font-semibold">Bantuan PPI Curug</span>
+            <span className="text-sm font-semibold">Bantuan SAFE AI</span>
             <button onClick={() => setOpen(false)} aria-label="Tutup" className="text-lg leading-none">×</button>
           </div>
           <div className="flex border-b border-slate-200 text-sm dark:border-slate-700">

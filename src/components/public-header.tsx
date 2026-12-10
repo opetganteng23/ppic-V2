@@ -12,7 +12,7 @@ export async function PublicHeader() {
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-4">
           <BrandMark />
-          <div className="hidden items-center gap-3 border-l border-slate-200 pl-4 lg:flex">
+          <div className="hidden items-center gap-3 border-l border-slate-200 pl-4 xl:flex">
             <AircraftLogo category="BOEING" logos={logos} className="h-6" />
             <AircraftLogo category="AIRBUS" logos={logos} className="h-6" />
           </div>

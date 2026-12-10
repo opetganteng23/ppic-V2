@@ -11,9 +11,18 @@ import { Hero3D } from "@/components/hero-3d";
 import { BookingSteps } from "@/components/booking-steps";
 import { PublicCalendar } from "./jadwal/calendar";
 import { publicUnits } from "@/lib/availability";
+import { APP_TAGLINE } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const metadata = { alternates: { canonical: "/" } };
+
+/** Isi tiap pilar merujuk fitur yang memang ada di sistem. */
+const SAFE_PILLARS: [string, string, string][] = [
+  ["S", "Secure", "Sesi login bertanda tangan digital dan berbatas waktu, kode OTP lewat email, serta pembatasan percobaan masuk."],
+  ["A", "Accountable", "Setiap tindakan penting petugas tercatat di log audit lengkap dengan pelaku dan waktunya."],
+  ["F", "Fair", "Aturan booking yang sama untuk semua pengguna, tanpa booking ganda, dan slot yang dilepas ditawarkan ke antrean tunggu."],
+  ["E", "Explainable", "Asisten jadwal menyebutkan alasan saat sesi tidak tersedia dan menyarankan sesi kosong terdekat."],
+];
 
 const DEVICE_LABEL: Record<string, string> = { FFS: "Full Flight Simulator", FTD: "Flight Training Device" };
 const DEVICE_INFO: Record<string, string> = {
@@ -74,10 +83,11 @@ export default async function Home() {
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold-400" /> Booking online · konfirmasi otomatis
               </div>
               <h1 className="animate-fade-up mt-5 text-4xl font-semibold leading-[1.12] tracking-tight [animation-delay:80ms] sm:text-5xl lg:text-[52px]">
-                <span className="bg-gradient-to-r from-brand-600 to-gold-500 bg-clip-text text-transparent">Flight Simulator</span> Politeknik Penerbangan Indonesia Curug
+                <span className="bg-gradient-to-r from-brand-600 to-gold-500 bg-clip-text text-transparent">SAFE AI</span> Flight Simulator Management System
               </h1>
-              <p className="animate-fade-up mt-5 max-w-xl text-base text-slate-600 [animation-delay:160ms] sm:text-lg">
-                Full Flight Simulator dan Flight Training Device. Sewa mandiri per jam (dry lease) atau training dengan instruktur per orang per sesi (wet lease).
+              <p className="animate-fade-up mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-gold-500 [animation-delay:120ms] sm:text-sm">{APP_TAGLINE}</p>
+              <p className="animate-fade-up mt-4 max-w-xl text-base text-slate-600 [animation-delay:160ms] sm:text-lg">
+                Sistem booking simulator Politeknik Penerbangan Indonesia Curug. Full Flight Simulator dan Flight Training Device. Sewa mandiri per jam (dry lease) atau training dengan instruktur per orang per sesi (wet lease).
               </p>
               <div className="animate-fade-up mt-8 flex flex-wrap gap-3 [animation-delay:240ms]">
                 <Link href="/register" className="group inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-700/25 transition hover:-translate-y-0.5 hover:bg-brand-800">
@@ -129,6 +139,23 @@ export default async function Home() {
           <svg viewBox="0 0 1440 60" className="absolute inset-x-0 bottom-0 h-10 w-full text-[var(--background)]" preserveAspectRatio="none" aria-hidden="true">
             <path fill="currentColor" d="M0 60V30C240 0 480 0 720 20s480 40 720 10v30z" />
           </svg>
+        </section>
+
+        {/* ───── SAFE ───── */}
+        <section id="safe" className="relative z-10 mx-auto max-w-7xl scroll-mt-20 px-4 pt-16 sm:px-6 lg:pt-20">
+          <Reveal className="mx-auto max-w-2xl text-center">
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold-500">Prinsip SAFE</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">Secure, Accountable, Fair, Explainable</h2>
+          </Reveal>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {SAFE_PILLARS.map(([letter, name, text], i) => (
+              <Reveal key={name} delay={i * 80} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-lg font-bold text-brand-700">{letter}</span>
+                <div className="mt-3 text-base font-semibold text-navy-900">{name}</div>
+                <p className="mt-1 text-sm text-slate-600">{text}</p>
+              </Reveal>
+            ))}
+          </div>
         </section>
 
         {/* ───── Katalog ───── */}

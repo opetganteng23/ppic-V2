@@ -1,4 +1,4 @@
-# PPIC v2 — Runbook Operasional
+# SAFE AI Flight Simulator Management System — Runbook Operasional
 
 Panduan menangani deploy dan masalah harian di production. Spesifikasi teknis lengkap ada di [MASTER_TECHNICAL_SPECIFICATION.md](MASTER_TECHNICAL_SPECIFICATION.md).
 

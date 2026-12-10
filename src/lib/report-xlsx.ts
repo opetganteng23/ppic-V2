@@ -16,7 +16,7 @@ type Col = { header: string; key: string; width?: number; fmt?: string };
 /** Ekspor Excel multi-sheet: angka sama persis dengan halaman laporan dan PPT. */
 export async function buildReportXlsx(r: Report) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "PPI Curug Simulator";
+  wb.creator = "SAFE AI Flight Simulator Management System";
   wb.created = r.generatedAt;
 
   const title = (ws: ExcelJS.Worksheet, text: string, sub?: string) => {
@@ -71,7 +71,7 @@ export async function buildReportXlsx(r: Report) {
   // 1. Ringkasan
   {
     const ws = wb.addWorksheet("Ringkasan", { views: [{ showGridLines: false }] });
-    title(ws, "Laporan Finance & Operasional Simulator PPI Curug");
+    title(ws, "Laporan Finance & Operasional SAFE AI Flight Simulator · PPI Curug");
     const k = r.kpi;
     const ch = (v: number | null) => (v == null ? "-" : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`);
     table(ws, [{ header: "Indikator", key: "k", width: 36 }, { header: "Nilai", key: "v", width: 22 }, { header: "Periode lalu", key: "p", width: 20 }, { header: "Perubahan", key: "c", width: 14 }], [

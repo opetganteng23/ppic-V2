@@ -39,7 +39,7 @@ export function layoutEmail(opts: { title: string; lines: string[]; cta?: { labe
     : "";
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#111">
 <h2 style="color:#1d4ed8">${esc(opts.title)}</h2>${body}${cta}
-<p style="color:#666;font-size:12px;margin-top:24px">PPI Curug Simulator Training — email otomatis, mohon tidak membalas.</p></div>`;
+<p style="color:#666;font-size:12px;margin-top:24px">SAFE AI Flight Simulator Management System · PPI Curug — email otomatis, mohon tidak membalas.</p></div>`;
   const text = [opts.title, "", ...opts.lines, opts.cta ? `\n${opts.cta.label}: ${opts.cta.url}` : ""].join("\n");
   return { html, text };
 }

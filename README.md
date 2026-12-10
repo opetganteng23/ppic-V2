@@ -1,6 +1,7 @@
-# PPI Curug Simulator Booking (v2)
+# SAFE AI Flight Simulator Management System
 
-Rebuild dari nol sistem pemesanan simulator PPI Curug.
+**SAFE AI** (Secure, Accountable, Fair, Explainable) adalah sistem booking dan pengelolaan simulator penerbangan PPI Curug, dibangun ulang dari nol.
+Nama kode internal (folder `ppic-V2`, package `ppic-v2`, cookie `ppic_*`, database) sengaja tetap.
 Stack: Next.js 16 (App Router) · TypeScript · Tailwind 4 · Prisma 7 · PostgreSQL (Neon) · Vercel.
 
 ## Prinsip penjadwalan
