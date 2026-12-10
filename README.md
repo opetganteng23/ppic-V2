@@ -1,4 +1,4 @@
-# SAFE AI Flight Simulator Management System
+# SAFE AI Flight Training & Assessment System
 
 **SAFE AI** (Secure, Accountable, Fair, Explainable) adalah sistem booking dan pengelolaan simulator penerbangan PPI Curug, dibangun ulang dari nol.
 Nama kode internal (folder `ppic-V2`, package `ppic-v2`, cookie `ppic_*`, database) sengaja tetap.

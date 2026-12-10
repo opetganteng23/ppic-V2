@@ -1,6 +1,6 @@
-# SAFE AI Flight Simulator Management System — Master Technical Specification
+# SAFE AI Flight Training & Assessment System — Master Technical Specification
 
-> Nama resmi sistem: SAFE AI (Secure, Accountable, Fair, Explainable). Nama kode internal repo tetap `ppic-V2`.
+> Nama resmi sistem: SAFE AI Flight Training & Assessment System (SAFE = Secure, Accountable, Fair, Explainable). Nama kode internal repo tetap `ppic-V2`.
 
 Versi dokumen: 2026-11-28 · Sumber: kode di repo `ppic-V2` (branch `main`)
 

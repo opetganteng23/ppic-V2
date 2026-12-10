@@ -1,6 +1,6 @@
 /** FAQ awal untuk chatbot; admin mengubahnya di /admin/faq. */
 export const DEFAULT_FAQ = `T: Apa itu SAFE AI?
-J: SAFE AI Flight Simulator Management System adalah sistem booking dan pengelolaan simulator penerbangan PPI Curug. SAFE berarti Secure, Accountable, Fair, Explainable.
+J: SAFE AI Flight Training & Assessment System adalah sistem booking dan pengelolaan simulator penerbangan PPI Curug. SAFE berarti Secure, Accountable, Fair, Explainable.
 
 T: Apa saja layanan simulator di PPI Curug?
 J: Tersedia simulator Boeing dan Airbus. Masing-masing bisa disewa secara Dry Leased (tanpa instruktur, perangkat FFS atau FTD, dihitung per jam) atau Wet Leased (program training dengan instruktur PPI Curug). Program wet lease Boeing: PPC, Initial Type Rating, Differences. Program wet lease Airbus: PPC, Initial Type Rating.

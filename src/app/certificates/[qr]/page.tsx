@@ -23,7 +23,7 @@ export default async function CertificatePage({ params }: PageProps<"/certificat
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">
       <div className={`mb-4 rounded-md px-4 py-2 text-sm print:hidden ${valid ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
-        {valid ? "✓ Sertifikat ini sah dan terdaftar di SAFE AI Flight Simulator Management System, PPI Curug." : "Sertifikat ini tidak berlaku lagi."}
+        {valid ? "✓ Sertifikat ini sah dan terdaftar di SAFE AI Flight Training & Assessment System, PPI Curug." : "Sertifikat ini tidak berlaku lagi."}
       </div>
       <article className="rounded-xl border-4 border-double border-brand-900 bg-white p-10 text-center text-slate-900">
         <p className="text-sm tracking-widest text-brand-900">POLITEKNIK PENERBANGAN INDONESIA CURUG</p>
@@ -41,7 +41,7 @@ export default async function CertificatePage({ params }: PageProps<"/certificat
           <div className="text-right">
             <div className="ml-auto h-[120px] w-[120px]" dangerouslySetInnerHTML={{ __html: qrSvg }} />
             <p className="mt-1 text-xs">No. {cert.booking.code} · Terbit {fmtDate(cert.issuedAt)}</p>
-            <p className="mt-0.5 text-[10px] text-slate-500">Diterbitkan melalui SAFE AI Flight Simulator Management System</p>
+            <p className="mt-0.5 text-[10px] text-slate-500">Diterbitkan melalui SAFE AI Flight Training & Assessment System</p>
           </div>
         </div>
       </article>

@@ -15,7 +15,7 @@ type Col = { header: string; key: string; width?: number; fmt?: string };
 /** Excel operasional (tanpa data keuangan). Semua jam = jam aktual di perangkat. */
 export async function buildOpsXlsx(r: OpsReport) {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "SAFE AI Flight Simulator Management System";
+  wb.creator = "SAFE AI Flight Training & Assessment System";
   wb.created = r.generatedAt;
 
   const title = (ws: ExcelJS.Worksheet, text: string) => {
@@ -55,7 +55,7 @@ export async function buildOpsXlsx(r: OpsReport) {
 
   {
     const ws = wb.addWorksheet("Ringkasan", { views: [{ showGridLines: false }] });
-    title(ws, "Laporan Operasional SAFE AI Flight Simulator · PPI Curug");
+    title(ws, "Laporan Operasional SAFE AI Flight Training & Assessment System · PPI Curug");
     table(ws, [{ header: "Indikator", key: "k", width: 44 }, { header: "Nilai", key: "v", width: 16 }], [
       { k: "Sesi booking (terkonfirmasi/selesai)", v: k.sessions },
       { k: "  · Training (wet)", v: k.wetSessions },

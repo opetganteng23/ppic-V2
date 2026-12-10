@@ -3,7 +3,7 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 
 /** Gambar preview saat link dibagikan (WhatsApp, LinkedIn, X, dll). */
-export const alt = "SAFE AI Flight Simulator Management System · Politeknik Penerbangan Indonesia Curug";
+export const alt = "SAFE AI Flight Training & Assessment System · Politeknik Penerbangan Indonesia Curug";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -19,7 +19,7 @@ export default async function Image() {
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 34, color: "#f5994a", fontWeight: 600, letterSpacing: 2 }}>SAFE AI · SECURE, ACCOUNTABLE, FAIR, EXPLAINABLE</div>
-          <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.1, marginTop: 12, maxWidth: 1000 }}>Flight Simulator Management System</div>
+          <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.1, marginTop: 12, maxWidth: 1000 }}>Flight Training &amp; Assessment System</div>
           <div style={{ fontSize: 30, color: "#c7d7fe", marginTop: 20 }}>Politeknik Penerbangan Indonesia Curug · Boeing & Airbus · FFS & FTD</div>
         </div>
       </div>

@@ -19,7 +19,7 @@ const tgl = (key: string) => new Date(`${key}T00:00:00+07:00`).toLocaleDateStrin
 export async function buildReportPptx(r: Report) {
   const p = new PptxGenJS();
   p.layout = "LAYOUT_WIDE"; // 13.33 × 7.5 in
-  p.author = "SAFE AI Flight Simulator Management System";
+  p.author = "SAFE AI Flight Training & Assessment System";
   p.company = "Politeknik Penerbangan Indonesia Curug";
   const period = `${tgl(r.filter.from)} – ${tgl(r.filter.to)}`;
   p.title = `Executive Summary Simulator ${period}`;
@@ -30,7 +30,7 @@ export async function buildReportPptx(r: Report) {
     background: { color: C.cloud },
     objects: [
       { rect: { x: 0, y: 7.1, w: 13.33, h: 0.4, fill: { color: C.navy } } },
-      { text: { text: `SAFE AI · PPI Curug · Executive Summary · ${period} · ${r.filterLabel}`, options: { x: 0.5, y: 7.12, w: 11, h: 0.36, fontFace: FONT, fontSize: 9, color: C.white, valign: "middle", margin: 0 } } },
+      { text: { text: `SAFE AI Flight Training & Assessment System · PPI Curug · Executive Summary · ${period} · ${r.filterLabel}`, options: { x: 0.5, y: 7.12, w: 11, h: 0.36, fontFace: FONT, fontSize: 9, color: C.white, valign: "middle", margin: 0 } } },
     ],
     slideNumber: { x: 12.3, y: 7.14, w: 0.6, h: 0.3, fontFace: FONT, fontSize: 9, color: C.white, align: "right" },
   });
@@ -74,7 +74,7 @@ export async function buildReportPptx(r: Report) {
     const s = p.addSlide();
     s.background = { color: C.navy };
     s.addShape(p.ShapeType.rect, { x: 0, y: 0, w: 0.25, h: 7.5, fill: { color: C.orange }, line: { color: C.orange, width: 0 } });
-    T(s, "SAFE AI FLIGHT SIMULATOR MANAGEMENT SYSTEM · PPI CURUG", { x: 0.9, y: 1.4, w: 11, h: 0.35, fontSize: 13, bold: true, color: C.orange, charSpacing: 3 });
+    T(s, "SAFE AI FLIGHT TRAINING & ASSESSMENT SYSTEM · PPI CURUG", { x: 0.9, y: 1.4, w: 11, h: 0.35, fontSize: 13, bold: true, color: C.orange, charSpacing: 3 });
     T(s, "Executive Summary", { x: 0.9, y: 2.0, w: 11, h: 0.9, fontSize: 44, bold: true, color: C.white });
     T(s, "Laporan Finance & Operasional Simulator", { x: 0.9, y: 2.9, w: 11, h: 0.6, fontSize: 26, color: "C9D6EA" });
     T(s, period, { x: 0.9, y: 3.8, w: 11, h: 0.5, fontSize: 22, bold: true, color: C.white });
@@ -228,7 +228,7 @@ export async function buildReportPptx(r: Report) {
     s.background = { color: C.navy };
     T(s, "Terima kasih", { x: 0.9, y: 2.6, w: 11.5, h: 0.9, fontSize: 40, bold: true, color: C.white });
     T(s, "Data lengkap tersedia di menu Laporan dan file Excel dengan filter yang sama.", { x: 0.9, y: 3.6, w: 11.5, h: 0.5, fontSize: 16, color: "C9D6EA" });
-    T(s, "SAFE AI Flight Simulator Management System", { x: 0.9, y: 6.4, w: 11.5, h: 0.4, fontSize: 12, bold: true, color: C.orange });
+    T(s, "SAFE AI Flight Training & Assessment System", { x: 0.9, y: 6.4, w: 11.5, h: 0.4, fontSize: 12, bold: true, color: C.orange });
   }
 
   const out = (await p.write({ outputType: "nodebuffer", compression: true })) as Buffer;

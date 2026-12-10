@@ -83,7 +83,7 @@ export default async function Home() {
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold-400" /> Booking online · konfirmasi otomatis
               </div>
               <h1 className="animate-fade-up mt-5 text-4xl font-semibold leading-[1.12] tracking-tight [animation-delay:80ms] sm:text-5xl lg:text-[52px]">
-                <span className="bg-gradient-to-r from-brand-600 to-gold-500 bg-clip-text text-transparent">SAFE AI</span> Flight Simulator Management System
+                <span className="bg-gradient-to-r from-brand-600 to-gold-500 bg-clip-text text-transparent">SAFE AI</span> Flight Training & Assessment System
               </h1>
               <p className="animate-fade-up mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-gold-500 [animation-delay:120ms] sm:text-sm">{APP_TAGLINE}</p>
               <p className="animate-fade-up mt-4 max-w-xl text-base text-slate-600 [animation-delay:160ms] sm:text-lg">

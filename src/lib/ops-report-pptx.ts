@@ -12,7 +12,7 @@ const tgl = (key: string) => new Date(`${key}T00:00:00+07:00`).toLocaleDateStrin
 export async function buildOpsPptx(r: OpsReport) {
   const p = new PptxGenJS();
   p.layout = "LAYOUT_WIDE";
-  p.author = "SAFE AI Flight Simulator Management System";
+  p.author = "SAFE AI Flight Training & Assessment System";
   const period = `${tgl(r.filter.from)} – ${tgl(r.filter.to)}`;
   p.title = `Ringkasan Operasional Simulator ${period}`;
   p.theme = { headFontFace: FONT, bodyFontFace: FONT };
@@ -21,7 +21,7 @@ export async function buildOpsPptx(r: OpsReport) {
     background: { color: C.cloud },
     objects: [
       { rect: { x: 0, y: 7.1, w: 13.33, h: 0.4, fill: { color: C.navy } } },
-      { text: { text: `SAFE AI · PPI Curug · Ringkasan Operasional · ${period} · ${r.filterLabel}`, options: { x: 0.5, y: 7.12, w: 11, h: 0.36, fontFace: FONT, fontSize: 9, color: C.white, valign: "middle", margin: 0 } } },
+      { text: { text: `SAFE AI Flight Training & Assessment System · PPI Curug · Ringkasan Operasional · ${period} · ${r.filterLabel}`, options: { x: 0.5, y: 7.12, w: 11, h: 0.36, fontFace: FONT, fontSize: 9, color: C.white, valign: "middle", margin: 0 } } },
     ],
     slideNumber: { x: 12.3, y: 7.14, w: 0.6, h: 0.3, fontFace: FONT, fontSize: 9, color: C.white, align: "right" },
   });
@@ -51,7 +51,7 @@ export async function buildOpsPptx(r: OpsReport) {
     const s = p.addSlide();
     s.background = { color: C.navy };
     s.addShape(p.ShapeType.rect, { x: 0, y: 0, w: 0.25, h: 7.5, fill: { color: C.orange }, line: { color: C.orange, width: 0 } });
-    T(s, "SAFE AI FLIGHT SIMULATOR MANAGEMENT SYSTEM · PPI CURUG", { x: 0.9, y: 1.4, w: 11, h: 0.35, fontSize: 13, bold: true, color: C.orange, charSpacing: 3 });
+    T(s, "SAFE AI FLIGHT TRAINING & ASSESSMENT SYSTEM · PPI CURUG", { x: 0.9, y: 1.4, w: 11, h: 0.35, fontSize: 13, bold: true, color: C.orange, charSpacing: 3 });
     T(s, "Ringkasan Operasional", { x: 0.9, y: 2.0, w: 11, h: 0.9, fontSize: 44, bold: true, color: C.white });
     T(s, "Pemakaian simulator berdasarkan jam aktual", { x: 0.9, y: 2.9, w: 11, h: 0.6, fontSize: 24, color: "C9D6EA" });
     T(s, period, { x: 0.9, y: 3.8, w: 11, h: 0.5, fontSize: 22, bold: true, color: C.white });

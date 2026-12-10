@@ -19,7 +19,7 @@ function store(key: string, value?: string) {
 
 function BotTab({ onOperator }: { onOperator: () => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: "assistant", content: "Halo! Saya asisten otomatis SAFE AI Flight Simulator Management System PPI Curug. Tanyakan soal program, harga, dokumen, atau cara booking. Butuh manusia? Pilih tab Chat operator." },
+    { role: "assistant", content: "Halo! Saya asisten otomatis SAFE AI Flight Training & Assessment System PPI Curug. Tanyakan soal program, harga, dokumen, atau cara booking. Butuh manusia? Pilih tab Chat operator." },
   ]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);

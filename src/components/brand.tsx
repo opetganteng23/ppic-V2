@@ -14,7 +14,7 @@ export function BrandMark({ href = "/", compact = false, invert = false, label =
       {!compact && label && (
         <span className={`hidden border-l pl-3 leading-tight sm:block ${invert ? "border-white/20" : "border-slate-200"}`}>
           <span className={`block text-[13px] font-semibold ${invert ? "text-white" : "text-navy-900"}`}>SAFE AI</span>
-          <span className={`block whitespace-nowrap text-[11px] font-medium ${invert ? "text-brand-200" : "text-slate-500"}`}>Flight Simulator Management System</span>
+          <span className={`block whitespace-nowrap text-[11px] font-medium ${invert ? "text-brand-200" : "text-slate-500"}`}>Flight Training & Assessment System</span>
         </span>
       )}
     </Link>

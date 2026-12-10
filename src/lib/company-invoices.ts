@@ -76,7 +76,7 @@ export async function createCompanyInvoice(actor: CurrentUser | null, companyId:
   for (const m of await companyManagers(companyId)) await notify({ userId: m.id, kind: "invoice", link: `/user/company/invoices/${inv.id}`, title: `Invoice baru ${inv.number}`, body });
   if (c.billingEmail) {
     const mail = layoutEmail({ title: `Invoice ${inv.number}`, lines: [`Kepada ${c.name},`, body, "Silakan unduh invoice dan unggah bukti transfer melalui menu Perusahaan → Invoice."], cta: { label: "Lihat invoice", url: `${env.appUrl}/user/company/invoices/${inv.id}` } });
-    await sendMail({ to: c.billingEmail, subject: `Invoice ${inv.number} — SAFE AI Flight Simulator PPI Curug`, ...mail }).catch((e) => console.error("[invoice-mail]", e));
+    await sendMail({ to: c.billingEmail, subject: `Invoice ${inv.number} — SAFE AI Flight Training & Assessment System PPI Curug`, ...mail }).catch((e) => console.error("[invoice-mail]", e));
   }
   return inv;
 }
@@ -207,7 +207,7 @@ export async function renderCompanyInvoicePdf(id: string) {
   const right = (t: string, xr: number, size = 10, f = font) => page.drawText(t, { x: xr - f.widthOfTextAtSize(t, size), y, size, font: f });
   const clip = (t: string, w: number, size: number) => { let s = t; while (s.length > 3 && font.widthOfTextAtSize(s, size) > w) s = s.slice(0, -2); return s === t ? t : `${s}…`; };
 
-  text("SAFE AI FLIGHT SIMULATOR MANAGEMENT SYSTEM", 50, 14, bold, rgb(0.11, 0.3, 0.85));
+  text("SAFE AI FLIGHT TRAINING & ASSESSMENT SYSTEM", 50, 14, bold, rgb(0.11, 0.3, 0.85));
   right(paid ? "KUITANSI" : "INVOICE", 545, 18, bold);
   y -= 16;
   text("Politeknik Penerbangan Indonesia Curug, Tangerang, Banten", 50, 9);
