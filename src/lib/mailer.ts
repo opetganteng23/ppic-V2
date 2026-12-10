@@ -14,7 +14,11 @@ let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
 /** Kirim email. Tanpa SMTP_HOST, email hanya dicetak ke log server (mode dev). */
 export async function sendMail(mail: Mail) {
   // Domain cadangan ".test" (mis. akun data dummy) tidak pernah dikirimi email sungguhan.
-  if (mail.to.toLowerCase().endsWith(".test")) return;
+  // Di luar production isinya (termasuk kode OTP) dicetak ke log server agar akun dummy tetap bisa login saat uji coba.
+  if (mail.to.toLowerCase().endsWith(".test")) {
+    if (!env.isProd) console.info(`[mail:test-domain] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
+    return;
+  }
   if (env.mailTransport === "log") {
     console.info(`[mail:log] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
     return;

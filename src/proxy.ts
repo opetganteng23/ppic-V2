@@ -55,11 +55,11 @@ async function gate(req: NextRequest) {
     url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);
   }
-  if (session && !session.ev && isPrivate) return NextResponse.redirect(new URL("/verify-email", req.url));
+  if (session && !session.mfa && isPrivate) return NextResponse.redirect(new URL("/verify-email", req.url));
   if (session && pathname === "/dashboard") return NextResponse.redirect(new URL(ROLE_HOME[session.role], req.url));
   if (session && area && !AREA_ROLES[area].includes(session.role)) return NextResponse.redirect(new URL(ROLE_HOME[session.role], req.url));
   const expired = pathname === "/login" && req.nextUrl.searchParams.get("expired") === "1";
-  if (session?.ev && !expired && (pathname === "/login" || pathname === "/register")) return NextResponse.redirect(new URL(ROLE_HOME[session.role], req.url));
+  if (session?.mfa && !expired && (pathname === "/login" || pathname === "/register")) return NextResponse.redirect(new URL(ROLE_HOME[session.role], req.url));
   return NextResponse.next();
 }
 

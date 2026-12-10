@@ -12,7 +12,8 @@ export interface SessionPayload {
   uid: string;
   role: Role;
   ver: number; // User.sessionVersion
-  ev: boolean; // email sudah terverifikasi
+  /** Sesi ini sudah lolos kode OTP email. Setiap register dan setiap login wajib OTP; token lama tanpa klaim ini dianggap belum. */
+  mfa: boolean;
 }
 
 function key() {
@@ -35,7 +36,7 @@ export async function verifySession(token: string | undefined): Promise<SessionP
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
     if (typeof payload.uid !== "string" || typeof payload.role !== "string") return null;
-    return { uid: payload.uid, role: payload.role as Role, ver: Number(payload.ver ?? 0), ev: Boolean(payload.ev) };
+    return { uid: payload.uid, role: payload.role as Role, ver: Number(payload.ver ?? 0), mfa: payload.mfa === true };
   } catch {
     return null;
   }

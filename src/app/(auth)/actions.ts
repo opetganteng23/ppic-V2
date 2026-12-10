@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { burnPasswordCheck, hashPassword, passwordSchema, verifyPassword } from "@/lib/password";
-import { endSession, getCurrentUser, startSession } from "@/lib/auth";
+import { endSession, getPendingUser, startSession } from "@/lib/auth";
 import { rateLimit, tooMany } from "@/lib/rate-limit";
 import { clientInfo } from "@/lib/request";
 import { consumeOtp, issueOtp } from "@/lib/otp";
@@ -94,14 +94,13 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
     return fail("Username/email atau password salah");
   }
   if (!user.isActive) return fail("Akun dinonaktifkan. Hubungi admin.");
-  await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), lastLoginIp: ip } });
-  await audit({ actor: { id: user.id, role: user.role }, action: "LOGIN", targetType: "User", targetId: user.id, metadata: { userAgent } });
-  await startSession(user);
-  if (!user.emailVerifiedAt) {
-    await issueOtp(user, "EMAIL_VERIFY");
-    redirect("/verify-email");
-  }
-  redirect(nextFor(user.role, next) ?? ROLE_HOME[user.role]);
+  // Password benar baru langkah pertama: SETIAP login (semua peran, termasuk admin) wajib kode OTP email.
+  // Sesi ini belum lolos OTP sampai kode dimasukkan di /verify-email.
+  await audit({ actor: { id: user.id, role: user.role }, action: "LOGIN_OTP_SENT", targetType: "User", targetId: user.id, metadata: { userAgent } });
+  await startSession(user, false);
+  await issueOtp(user, "EMAIL_VERIFY");
+  const dest = nextFor(user.role, next);
+  redirect(dest ? `/verify-email?next=${encodeURIComponent(dest)}` : "/verify-email");
 }
 
 export async function logoutAction() {
@@ -110,7 +109,7 @@ export async function logoutAction() {
 }
 
 export async function resendOtpAction(): Promise<ActionState> {
-  const me = await getCurrentUser();
+  const me = await getPendingUser();
   if (!me) redirect("/login");
   const rl = await rateLimit(`otp:send:${me.id}`, 3, 900);
   if (!rl.ok) return fail(tooMany(rl.retryAfter));
@@ -118,8 +117,9 @@ export async function resendOtpAction(): Promise<ActionState> {
   return success("Kode baru sudah dikirim ke email Anda.");
 }
 
+/** Langkah kedua register & login: kode OTP email. Hanya di sini sesi ditandai lolos OTP. */
 export async function verifyEmailAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const me = await getCurrentUser();
+  const me = await getPendingUser();
   if (!me) redirect("/login");
   const code = String(fd.get("code") ?? "").trim();
   if (!/^\d{6}$/.test(code)) return fail("Kode terdiri dari 6 angka");
@@ -129,9 +129,12 @@ export async function verifyEmailAction(_: ActionState, fd: FormData): Promise<A
   if (r === "invalid") return fail("Kode salah");
   if (r === "expired") return fail("Kode kedaluwarsa. Minta kode baru.");
   if (r === "locked") return fail("Terlalu banyak percobaan. Minta kode baru.");
-  const user = await prisma.user.update({ where: { id: me.id }, data: { emailVerifiedAt: new Date() } });
-  await startSession(user);
-  redirect(ROLE_HOME[user.role]);
+  const { ip, userAgent } = await clientInfo();
+  const current = await prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { emailVerifiedAt: true } });
+  const user = await prisma.user.update({ where: { id: me.id }, data: { emailVerifiedAt: current.emailVerifiedAt ?? new Date(), lastLoginAt: new Date(), lastLoginIp: ip } });
+  await audit({ actor: { id: user.id, role: user.role }, action: "LOGIN", targetType: "User", targetId: user.id, metadata: { userAgent, otp: true } });
+  await startSession(user, true);
+  redirect(nextFor(user.role, String(fd.get("next") ?? "") || undefined) ?? ROLE_HOME[user.role]);
 }
 
 export async function forgotPasswordAction(_: ActionState, fd: FormData): Promise<ActionState> {

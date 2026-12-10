@@ -24,7 +24,7 @@ export async function changePasswordAction(_: ActionState, fd: FormData): Promis
   if (!(await verifyPassword(parsed.data.current, u.passwordHash))) return fail("Password lama salah", { current: ["Salah"] });
   const updated = await prisma.user.update({ where: { id: me.id }, data: { passwordHash: await hashPassword(parsed.data.password), sessionVersion: { increment: 1 } } });
   await audit({ actor: me, action: "PASSWORD_CHANGED", targetType: "User", targetId: me.id });
-  await startSession(updated); // perangkat lain otomatis keluar
+  await startSession(updated, true); // sesi ini sudah lolos OTP; perangkat lain otomatis keluar
   return success("Password diganti. Sesi di perangkat lain sudah dikeluarkan.");
 }
 

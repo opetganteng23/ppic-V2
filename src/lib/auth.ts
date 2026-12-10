@@ -21,7 +21,7 @@ export type CurrentUser = {
  * Token diverifikasi lalu dicocokkan dengan DB (user aktif & sessionVersion sama),
  * jadi sesi bisa dicabut kapan saja.
  */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+const readSession = cache(async () => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const s = await verifySession(token);
   if (!s) return null;
@@ -30,25 +30,39 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     select: { id: true, username: true, email: true, role: true, isActive: true, sessionVersion: true, emailVerifiedAt: true, profile: { select: { fullName: true } } },
   });
   if (!u || !u.isActive || u.sessionVersion !== s.ver) return null;
-  return {
+  const user: CurrentUser = {
     id: u.id,
     username: u.username,
     email: u.email,
     role: u.role,
-    emailVerified: Boolean(u.emailVerifiedAt),
+    // Email terverifikasi DAN sesi ini sudah lolos OTP. Tanpa keduanya akun dianggap belum login penuh.
+    emailVerified: Boolean(u.emailVerifiedAt) && s.mfa,
     fullName: u.profile?.fullName ?? u.username,
   };
+  return user;
 });
+
+/** User yang login penuh: password benar DAN kode OTP sesi ini sudah dimasukkan. Selain itu null. */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const u = await readSession();
+  return u?.emailVerified ? u : null;
+});
+
+/** User yang passwordnya sudah benar tapi belum memasukkan kode OTP. Hanya untuk halaman & aksi verifikasi OTP. */
+export async function getPendingUser(): Promise<CurrentUser | null> {
+  const u = await readSession();
+  return u && !u.emailVerified ? u : null;
+}
 
 export async function requireUser(): Promise<CurrentUser> {
   const u = await getCurrentUser();
   if (!u) {
+    if (await getPendingUser()) redirect("/verify-email");
     // Cookie masih ada tapi sesi sudah dicabut (akun dinonaktifkan / password diganti): minta proxy menghapusnya,
     // kalau tidak /login akan mengembalikan pengguna ke sini terus-menerus (loop pengalihan).
     const hadCookie = Boolean((await cookies()).get(SESSION_COOKIE)?.value);
     redirect(hadCookie ? "/login?expired=1" : "/login");
   }
-  if (!u.emailVerified) redirect("/verify-email");
   return u;
 }
 
@@ -62,13 +76,17 @@ export async function requireRole(...roles: Role[]): Promise<CurrentUser> {
 export class AuthError extends Error {}
 export async function assertRole(...roles: Role[]): Promise<CurrentUser> {
   const u = await getCurrentUser();
-  if (!u || !u.emailVerified) throw new AuthError("Silakan login terlebih dahulu");
+  if (!u) throw new AuthError("Silakan login terlebih dahulu");
   if (roles.length && !roles.includes(u.role)) throw new AuthError("Anda tidak punya akses untuk aksi ini");
   return u;
 }
 
-export async function startSession(user: { id: string; role: Role; sessionVersion: number; emailVerifiedAt: Date | null }) {
-  const token = await signSession({ uid: user.id, role: user.role, ver: user.sessionVersion, ev: Boolean(user.emailVerifiedAt) });
+/**
+ * Pasang cookie sesi. `otpPassed` hanya boleh true setelah kode OTP email benar
+ * (atau saat memperbarui sesi yang sudah lolos OTP, mis. ganti password).
+ */
+export async function startSession(user: { id: string; role: Role; sessionVersion: number }, otpPassed = false) {
+  const token = await signSession({ uid: user.id, role: user.role, ver: user.sessionVersion, mfa: otpPassed });
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: env.isProd,
