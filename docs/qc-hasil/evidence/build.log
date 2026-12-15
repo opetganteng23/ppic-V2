@@ -1,0 +1,129 @@
+
+> ppic-v2@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 35ms
+- Experiments (use with caution):
+  · serverActions
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 6.6s
+  Running TypeScript ...
+  Finished TypeScript in 8.9s ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/70) ...
+(node:33112) Warning: SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as aliases for 'verify-full'.
+In the next major version (pg-connection-string v3.0.0 and pg v9.0.0), these modes will adopt standard libpq semantics, which have weaker security guarantees.
+
+To prepare for this change:
+- If you want the current behavior, explicitly use 'sslmode=verify-full'
+- If you want libpq compatibility now, use 'uselibpqcompat=true&sslmode=require'
+
+See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode definitions.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  Generating static pages using 11 workers (17/70) 
+  Generating static pages using 11 workers (34/70) 
+  Generating static pages using 11 workers (52/70) 
+✓ Generating static pages using 11 workers (70/70) in 722ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /account
+├ ƒ /account/notifications
+├ ƒ /admin
+├ ƒ /admin/bookings
+├ ƒ /admin/bookings/[id]
+├ ƒ /admin/bookings/new
+├ ƒ /admin/chat
+├ ƒ /admin/chat/[id]
+├ ƒ /admin/companies
+├ ƒ /admin/companies/[id]
+├ ƒ /admin/faq
+├ ƒ /admin/hihu
+├ ƒ /admin/hihu/ip
+├ ƒ /admin/hihu/opet
+├ ƒ /admin/logs
+├ ƒ /admin/pricing
+├ ƒ /admin/schedule
+├ ƒ /admin/settings
+├ ƒ /admin/simulators
+├ ƒ /admin/users
+├ ƒ /admin/users/[id]
+├ ƒ /admin/verifications
+├ ƒ /api/aircraft-logo/[category]
+├ ƒ /api/availability
+├ ƒ /api/chat
+├ ƒ /api/company-invoices/[id]
+├ ƒ /api/cron/[job]
+├ ƒ /api/files/company-document/[id]
+├ ƒ /api/files/company-invoice-proof/[id]
+├ ƒ /api/files/document/[id]
+├ ƒ /api/files/legal/[id]
+├ ƒ /api/files/payment/[id]
+├ ƒ /api/invoices/[id]
+├ ƒ /api/ops/report/pptx
+├ ƒ /api/ops/report/xlsx
+├ ƒ /api/payments/doku/notify
+├ ƒ /api/reports/export
+├ ƒ /api/reports/pptx
+├ ƒ /api/reports/xlsx
+├ ƒ /api/schedule-assistant
+├ ƒ /api/session
+├ ƒ /api/support
+├ ƒ /api/support/threads/[id]
+├ ○ /apple-icon.png
+├ ƒ /certificates/[qr]
+├ ƒ /finance
+├ ƒ /finance/chat
+├ ƒ /finance/chat/[id]
+├ ƒ /finance/invoices
+├ ƒ /finance/invoices/[id]
+├ ƒ /finance/legal
+├ ƒ /finance/payments
+├ ƒ /finance/refunds
+├ ƒ /forgot-password
+├ ○ /icon.png
+├ ƒ /instructor
+├ ƒ /instructor/availability
+├ ƒ /instructor/calendar
+├ ƒ /instructor/chat
+├ ƒ /instructor/hours
+├ ƒ /instructor/sessions
+├ ƒ /instructor/sessions/[id]
+├ ƒ /instructor/trainees
+├ ƒ /jadwal
+├ ƒ /login
+├ ○ /opengraph-image
+├ ƒ /ops
+├ ƒ /ops/guests
+├ ƒ /ops/instructors
+├ ƒ /ops/report
+├ ƒ /register
+├ ƒ /report
+├ ƒ /reset-password
+├ ○ /robots.txt
+├ ○ /sitemap.xml
+├ ○ /twitter-image
+├ ƒ /user
+├ ƒ /user/booking/new
+├ ƒ /user/bookings
+├ ƒ /user/bookings/[id]
+├ ƒ /user/chat
+├ ƒ /user/company
+├ ƒ /user/company/invoices/[id]
+├ ƒ /user/documents
+├ ƒ /user/profile
+├ ƒ /user/progress
+├ ƒ /user/waitlist
+└ ƒ /verify-email
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

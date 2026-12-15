@@ -1,0 +1,18 @@
+
+> ppic-v2@0.1.0 db:check
+> tsx scripts/db-check.ts
+
+(node:37652) Warning: SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as aliases for 'verify-full'.
+In the next major version (pg-connection-string v3.0.0 and pg v9.0.0), these modes will adopt standard libpq semantics, which have weaker security guarantees.
+
+To prepare for this change:
+- If you want the current behavior, explicitly use 'sslmode=verify-full'
+- If you want libpq compatibility now, use 'uselibpqcompat=true&sslmode=require'
+
+See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode definitions.
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK    Terhubung ke database "ppic_guide_tmp"
+OK    Ekstensi btree_gist aktif
+OK    Migrasi terpasang: 20261127140333_init, 20261127142431_phase1_4_catalog_features, 20261127144453_support_chat, 20261128002611_business_settings_tax, 20261128002923_instructor_dashboard, 20261128004810_company_kind, 20261128011329_company_billing, 20261128060000_stored_file, 20261130090000_simulator_units, 20261130120000_ops_142
+OK    Constraint anti-bentrok (Reservation & InstructorBlock)
+      Simulator terdaftar: 1

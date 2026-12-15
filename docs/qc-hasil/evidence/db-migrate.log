@@ -1,0 +1,57 @@
+
+> ppic-v2@0.1.0 db:migrate
+> prisma migrate deploy
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma\schema.prisma.
+Datasource "db": PostgreSQL database "ppic_guide_tmp", schema "public" at "[host-db]"
+
+10 migrations found in prisma/migrations
+
+Applying migration `20261127140333_init`
+Applying migration `20261127142431_phase1_4_catalog_features`
+Applying migration `20261127144453_support_chat`
+Applying migration `20261128002611_business_settings_tax`
+Applying migration `20261128002923_instructor_dashboard`
+Applying migration `20261128004810_company_kind`
+Applying migration `20261128011329_company_billing`
+Applying migration `20261128060000_stored_file`
+Applying migration `20261130090000_simulator_units`
+Applying migration `20261130120000_ops_142`
+
+┌─────────────────────────────────────────────────────────┐
+│  Update available 7.10.1 -> 8.0.0-rc.40                 │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261127140333_init/
+    └─ migration.sql
+  └─ 20261127142431_phase1_4_catalog_features/
+    └─ migration.sql
+  └─ 20261127144453_support_chat/
+    └─ migration.sql
+  └─ 20261128002611_business_settings_tax/
+    └─ migration.sql
+  └─ 20261128002923_instructor_dashboard/
+    └─ migration.sql
+  └─ 20261128004810_company_kind/
+    └─ migration.sql
+  └─ 20261128011329_company_billing/
+    └─ migration.sql
+  └─ 20261128060000_stored_file/
+    └─ migration.sql
+  └─ 20261130090000_simulator_units/
+    └─ migration.sql
+  └─ 20261130120000_ops_142/
+    └─ migration.sql
+
+All migrations have been successfully applied.

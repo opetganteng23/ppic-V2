@@ -1,0 +1,12 @@
+Nama variabel | di riwayat git | di bundle browser
+DATABASE_URL | tidak | tidak
+DATABASE_URL_UNPOOLED | tidak | tidak
+PGPASSWORD | tidak | tidak
+POSTGRES_PASSWORD | tidak | tidak
+SESSION_SECRET | tidak | tidak
+OTP_SECRET | tidak | tidak
+CRON_SECRET | tidak | tidak
+SEED_ADMIN_PASSWORD | tidak | tidak
+SMTP_PASS | tidak | tidak
+ANTHROPIC_API_KEY | tidak | tidak
+File env yang dilacak git: .env.example 
