@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { WET_SESSIONS } from "@/lib/time";
@@ -7,7 +8,6 @@ import { getAircraftLogos } from "@/lib/aircraft-logos";
 import { AircraftLogo } from "@/components/aircraft-logo";
 import { Reveal } from "@/components/reveal";
 import { Icon } from "@/components/icons";
-import { Hero3D } from "@/components/hero-3d";
 import { BookingSteps } from "@/components/booking-steps";
 import { PublicCalendar } from "./jadwal/calendar";
 import { publicUnits } from "@/lib/availability";
@@ -110,9 +110,20 @@ export default async function Home() {
               </div>
             </div>
 
-            {/* Adegan 3D + kartu kaca */}
+            {/* Lambang PPI (melayang pelan) + kartu kaca */}
             <div className="relative h-[340px] sm:h-[420px] lg:h-[500px]">
-              <Hero3D className="absolute inset-0" />
+              <div className="absolute inset-0 flex items-center justify-center sm:justify-end sm:pr-2">
+                <div className="absolute h-[70%] w-[70%] rounded-full bg-gold-400/25 blur-3xl" aria-hidden="true" />
+                <Image
+                  src="/brand/ppi-garuda.webp"
+                  alt="Lambang Politeknik Penerbangan Indonesia Curug"
+                  width={720}
+                  height={819}
+                  priority
+                  sizes="(min-width: 1024px) 420px, (min-width: 640px) 360px, 290px"
+                  className="animate-float relative h-[88%] w-auto sm:h-[80%] object-contain drop-shadow-[0_18px_30px_rgb(120_80_0/0.28)]"
+                />
+              </div>
               <div className="animate-float absolute bottom-2 left-0 hidden w-60 rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-xl shadow-brand-900/10 backdrop-blur-md sm:block lg:-left-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-slate-600">Kursi per sesi</span>
