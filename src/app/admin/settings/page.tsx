@@ -1,10 +1,10 @@
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getBusinessSettings, refundPolicyText } from "@/lib/settings";
+import { getBusinessSettings, getOpsSettings, refundPolicyText } from "@/lib/settings";
 import { Card, PageHeader, Table, Td } from "@/components/ui";
 import { ActionForm, Input, Select, SubmitButton } from "@/components/forms";
 import { fmtDateTime } from "@/lib/time";
-import { saveAircraftLogoAction, saveBusinessSettingsAction, saveCompanyDocTypesAction, saveTraineeDocRulesAction } from "../actions";
+import { saveAircraftLogoAction, saveBusinessSettingsAction, saveOpsSettingsAction, saveCompanyDocTypesAction, saveTraineeDocRulesAction } from "../actions";
 import { getAircraftLogos } from "@/lib/aircraft-logos";
 import { AircraftLogo } from "@/components/aircraft-logo";
 import { getCompanyDocTypes, getTraineeRules } from "@/lib/doc-settings";
@@ -17,7 +17,7 @@ export const metadata = { title: "Pengaturan" };
 
 export default async function SettingsPage() {
   await requireRole("ADMIN");
-  const [s, rules, companyDocs, logos] = await Promise.all([getBusinessSettings(), getTraineeRules(), getCompanyDocTypes(), getAircraftLogos()]);
+  const [s, rules, companyDocs, logos, ops] = await Promise.all([getBusinessSettings(), getTraineeRules(), getCompanyDocTypes(), getAircraftLogos(), getOpsSettings()]);
   const docRows = [...companyDocs, ...Array.from({ length: 3 }, () => null)];
   const history = await prisma.auditLog.findMany({ where: { action: "SETTINGS_UPDATED" }, include: { actor: { include: { profile: true } } }, orderBy: { createdAt: "desc" }, take: 20 });
   return (
@@ -49,6 +49,13 @@ export default async function SettingsPage() {
           <p className="mt-2 text-sm">PPN {s.ppnPercent}% ({s.pricesIncludeTax ? "sudah termasuk dalam harga" : "ditambahkan di atas harga"}).</p>
         </Card>
       </div>
+      <Card title="Log aktual penggunaan alat (petugas 142)" className="mt-6">
+        <p className="mb-3 text-sm text-slate-600">Petugas 142 mencatat jam mulai/selesai aktual tiap sesi tanpa persetujuan admin; semua perubahan masuk jejak audit. Bila selisih dengan jam booking (mulai, selesai, atau durasi) lebih dari ambang ini, alasan wajib diisi. Tagihan tidak berubah.</p>
+        <ActionForm action={saveOpsSettingsAction} className="flex flex-wrap items-end gap-3">
+          <Input name="actualReasonThresholdMin" type="number" min={0} max={240} label="Ambang alasan wajib (menit)" defaultValue={ops.actualReasonThresholdMin} hint="Default 15. 0 = setiap selisih wajib beralasan." />
+          <SubmitButton>Simpan ambang</SubmitButton>
+        </ActionForm>
+      </Card>
       <Card title="Logo pabrikan pesawat" className="mt-6">
         <p className="mb-4 text-sm text-slate-600">Tampil di halaman depan, katalog, dan pilihan simulator. Unggah file logo resmi (PNG berlatar transparan paling bagus). Selama belum diunggah, nama pabrikan tampil sebagai teks.</p>
         <div className="grid gap-4 sm:grid-cols-2">

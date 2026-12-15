@@ -323,8 +323,8 @@ export function BookingPanel({ item, cal, isAdmin, onChanged, onMove }: {
         </Section>
       )}
 
-      <Section title="Jam aktual di perangkat">
-        <ActualHoursForm target={{ type: "booking", id: item.id }} startAt={item.startAt} endAt={item.endAt} actualStartAt={item.actualStartAt} actualEndAt={item.actualEndAt} onSaved={onChanged} />
+      <Section title="Log aktual penggunaan alat">
+        <ActualHoursForm target={{ type: "booking", id: item.id }} startAt={item.startAt} endAt={item.endAt} actualStartAt={item.actualStartAt} actualEndAt={item.actualEndAt} actualReason={item.actualReason} actualNote={item.actualNote} thresholdMin={cal.actualThresholdMin} onSaved={onChanged} />
       </Section>
 
       {active && (
@@ -362,7 +362,7 @@ export function BookingPanel({ item, cal, isAdmin, onChanged, onMove }: {
 
 // ───────────────────────── Tamu ─────────────────────────
 
-export function GuestPanel({ item, onDone, onChanged, onMove }: { item: OpsGuest; onDone: (t: string) => void; onChanged: (t: string) => void; onMove: (date: string, s: number, e: number) => void }) {
+export function GuestPanel({ item, thresholdMin, onDone, onChanged, onMove }: { item: OpsGuest; thresholdMin: number; onDone: (t: string) => void; onChanged: (t: string) => void; onMove: (date: string, s: number, e: number) => void }) {
   const [guestName, setGuest] = useState(item.guestName);
   const [purpose, setPurpose] = useState(item.purpose);
   const [note, setNote] = useState(item.note ?? "");
@@ -388,8 +388,8 @@ export function GuestPanel({ item, onDone, onChanged, onMove }: { item: OpsGuest
           </div>
         </div>
       </Section>
-      <Section title="Jam aktual di perangkat">
-        <ActualHoursForm target={{ type: "guest", id: item.id }} startAt={item.startAt} endAt={item.endAt} actualStartAt={item.actualStartAt} actualEndAt={item.actualEndAt} onSaved={onChanged} />
+      <Section title="Log aktual penggunaan alat">
+        <ActualHoursForm target={{ type: "guest", id: item.id }} startAt={item.startAt} endAt={item.endAt} actualStartAt={item.actualStartAt} actualEndAt={item.actualEndAt} actualReason={item.actualReason} actualNote={item.actualNote} thresholdMin={thresholdMin} onSaved={onChanged} />
       </Section>
       <Section title="Geser">
         <div className="flex flex-wrap items-end gap-2">

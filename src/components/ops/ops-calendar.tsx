@@ -475,7 +475,7 @@ export function OpsCalendarView({ units, initialUnitId, initialDate, initialOpen
           {dialog.item.type === "BOOKING" ? (
             <BookingPanel item={dialog.item} cal={data} isAdmin={isAdmin} onChanged={(t) => { notify(true, t); reload(); }} onMove={(date, s, e) => setDialog({ kind: "move", item: dialog.item as OpsBooking, date, startMin: s, endMin: e })} />
           ) : dialog.item.type === "GUEST" ? (
-            <GuestPanel item={dialog.item} onDone={done} onChanged={(t) => { notify(true, t); reload(); }} onMove={(date, s, e) => setDialog({ kind: "move", item: dialog.item as OpsGuest, date, startMin: s, endMin: e })} />
+            <GuestPanel item={dialog.item} thresholdMin={data?.actualThresholdMin ?? 15} onDone={done} onChanged={(t) => { notify(true, t); reload(); }} onMove={(date, s, e) => setDialog({ kind: "move", item: dialog.item as OpsGuest, date, startMin: s, endMin: e })} />
           ) : (
             <MaintenancePanel item={dialog.item} isAdmin={isAdmin} />
           )}

@@ -367,7 +367,8 @@ export async function moveBooking(actor: CurrentUser, bookingId: string, range: 
   await rescheduleBooking(prisma, b.id, range, simulatorId);
   if (b.actualStartAt || b.actualEndAt) {
     // Jam aktual milik jadwal lama; kosongkan (kembali ke jadwal) dan catat di metadata audit di bawah.
-    await prisma.booking.update({ where: { id: b.id }, data: { actualStartAt: null, actualEndAt: null } });
+    const { CLEARED_ACTUAL_LOG } = await import("./actual-hours");
+    await prisma.booking.update({ where: { id: b.id }, data: CLEARED_ACTUAL_LOG });
   }
 
   // Instruktur lama ikut pindah hanya bila jam baru masih sesuai jam kerja/kualifikasinya & tidak bentrok.

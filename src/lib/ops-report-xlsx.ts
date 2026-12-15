@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import type { OpsReport } from "./ops-report";
 import { CATEGORY_LABEL } from "./ops-report";
 import { fmtTime, wibDateKey } from "./time";
+import { DEVIATION_KIND_LABEL, USAGE_REASON_LABEL } from "./usage-deviation";
 
 const NAVY = "FF0B2A5B";
 const BAND = "FFEEF3FB";
@@ -73,6 +74,11 @@ export async function buildOpsXlsx(r: OpsReport) {
       { k: `Utilisasi (%) = jam aktual ÷ (hari × 8 jam × unit)`, v: Number(k.utilization.toFixed(1)) },
       { k: "Sesi dengan jam aktual diubah", v: k.edited },
       { k: "Sesi mulai terlambat ≥15 menit", v: k.lateStarts },
+      { k: "Log aktual: sesi dicatat", v: r.deviation.recorded },
+      { k: "Log aktual: menit pemakaian lebih", v: r.deviation.overMin },
+      { k: "Log aktual: menit pemakaian kurang", v: r.deviation.underMin },
+      { k: `Log aktual: selisih di atas ambang (> ${r.deviation.thresholdMin} mnt)`, v: r.deviation.beyond },
+      { k: "Log aktual: menabrak jadwal lain", v: r.deviation.conflicts },
     ]);
     if (r.notes.length) {
       ws.addRow(["Catatan"]).font = { bold: true, color: { argb: NAVY } };
@@ -118,6 +124,44 @@ export async function buildOpsXlsx(r: OpsReport) {
       instructor: s.instructor ?? "",
       persons: s.category === "GUEST" ? "" : s.persons,
     })), { total: ["scheduledHours", "hours"] });
+  }
+  {
+    const dv = r.deviation;
+    const ws = wb.addWorksheet("Log aktual");
+    title(ws, "Log aktual penggunaan alat: selisih jam aktual vs booking");
+    ws.addRow([`Ambang alasan wajib: lebih dari ${dv.thresholdMin} menit. Lebih/kurang = selisih durasi (menit). Tagihan tidak berubah; data disiapkan untuk dampak biaya.`]).font = { italic: true, color: { argb: "FF5B6577" } };
+    ws.addRow([]);
+    const unitCols: Col[] = [
+      { header: "Unit", key: "label", width: 34 }, { header: "Sesi", key: "sessions", fmt: "#,##0" }, { header: "Dicatat", key: "recorded", fmt: "#,##0" },
+      { header: "Sesi lebih", key: "over", fmt: "#,##0" }, { header: "Sesi kurang", key: "under", fmt: "#,##0" },
+      { header: "Menit lebih", key: "overMin", fmt: "#,##0" }, { header: "Menit kurang", key: "underMin", fmt: "#,##0" }, { header: "Netto (mnt)", key: "netMin", fmt: "#,##0" },
+      { header: "Di atas ambang", key: "beyond", fmt: "#,##0" }, { header: "Menabrak jadwal", key: "conflicts", fmt: "#,##0" }, { header: "Lewat, belum dicatat", key: "unrecordedPast", fmt: "#,##0" },
+    ];
+    table(ws, unitCols, dv.byUnit as unknown as Record<string, unknown>[], { heading: "Per unit", total: ["sessions", "recorded", "over", "under", "overMin", "underMin", "netMin", "beyond", "conflicts", "unrecordedPast"] });
+    table(ws, [{ header: "Alasan", key: "label", width: 34 }, { header: "Sesi", key: "count", fmt: "#,##0" }, { header: "Menit lebih", key: "overMin", fmt: "#,##0" }, { header: "Menit kurang", key: "underMin", fmt: "#,##0" }], dv.byReason, { heading: "Per alasan", total: ["count", "overMin", "underMin"] });
+    table(ws, [{ header: r.trendMonthly ? "Bulan" : "Tanggal", key: "label", width: 16 }, { header: "Dicatat", key: "recorded", fmt: "#,##0" }, { header: "Menit lebih", key: "overMin", fmt: "#,##0" }, { header: "Menit kurang", key: "underMin", fmt: "#,##0" }, { header: "Netto (mnt)", key: "netMin", fmt: "#,##0" }], dv.trend, { heading: `Per periode (${r.trendMonthly ? "bulanan" : "harian"})`, total: ["recorded", "overMin", "underMin", "netMin"] });
+    table(ws, [
+      { header: "Tanggal", key: "date", width: 12 }, { header: "Unit", key: "unit", width: 10 }, { header: "Mode", key: "mode", width: 7 }, { header: "Kategori", key: "cat", width: 16 },
+      { header: "Pemesan / tamu", key: "who", width: 26 }, { header: "Jadwal", key: "sched", width: 13 }, { header: "Aktual", key: "actual", width: 16 },
+      { header: "Selisih mulai (mnt)", key: "startDiffMin", fmt: "#,##0" }, { header: "Selisih selesai (mnt)", key: "endDiffMin", fmt: "#,##0" }, { header: "Selisih durasi (mnt)", key: "durationDiffMin", fmt: "#,##0" },
+      { header: "Lebih/kurang", key: "kindLabel", width: 12 }, { header: "Di atas ambang", key: "beyondLabel", width: 10 }, { header: "Alasan", key: "reasonLabel", width: 20 }, { header: "Catatan", key: "note", width: 32 },
+      { header: "Menabrak", key: "conflictLabel", width: 32 }, { header: "Dicatat oleh", key: "recordedBy", width: 20 }, { header: "Waktu catat", key: "recordedAtLabel", width: 17 },
+    ], r.sessions.filter((s) => s.edited || s.unrecordedPast).map((s) => ({
+      ...s,
+      cat: CATEGORY_LABEL[s.category],
+      sched: `${fmtTime(s.scheduledStart)}–${fmtTime(s.scheduledEnd)}`,
+      actual: s.edited ? `${fmtTime(s.actualStart)}–${fmtTime(s.actualEnd)}${wibDateKey(s.actualStart) !== s.date ? ` (${wibDateKey(s.actualStart)})` : ""}` : "Belum dicatat",
+      startDiffMin: s.edited ? s.startDiffMin : "",
+      endDiffMin: s.edited ? s.endDiffMin : "",
+      durationDiffMin: s.edited ? s.durationDiffMin : "",
+      kindLabel: s.edited ? DEVIATION_KIND_LABEL[s.kind] : "",
+      beyondLabel: s.edited && s.beyondThreshold ? "Ya" : "",
+      reasonLabel: s.reason ? USAGE_REASON_LABEL[s.reason] : "",
+      note: s.note ?? "",
+      conflictLabel: s.conflicts.join("; "),
+      recordedBy: s.recordedBy ?? "",
+      recordedAtLabel: s.recordedAt ? `${wibDateKey(s.recordedAt)} ${fmtTime(s.recordedAt)}` : "",
+    })), { heading: "Detail log per sesi (dicatat atau sudah lewat)", total: ["durationDiffMin"] });
   }
   {
     const ws = wb.addWorksheet("Maintenance");

@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "./prisma";
 import { addDaysKey, wibToDate } from "./time";
 import { STATUS_LABEL } from "./bookings";
+import { getOpsSettings } from "./settings";
 
 /**
  * Data kalender operasional petugas 142 untuk satu unit fisik. Tidak memuat data keuangan
@@ -27,6 +28,8 @@ export type OpsBooking = {
   endAt: string;
   actualStartAt: string | null;
   actualEndAt: string | null;
+  actualReason: string | null;
+  actualNote: string | null;
   instructors: OpsInstructor[];
   notes: string | null;
 };
@@ -41,6 +44,8 @@ export type OpsGuest = {
   endAt: string;
   actualStartAt: string | null;
   actualEndAt: string | null;
+  actualReason: string | null;
+  actualNote: string | null;
   createdBy: string | null;
 };
 export type OpsMaintenance = { type: "MAINTENANCE"; id: string; note: string | null; startAt: string; endAt: string };
@@ -51,6 +56,8 @@ export type OpsCalendar = {
   days: number;
   openings: OpsOpening[];
   items: OpsItem[];
+  /** Ambang (menit) selisih jam aktual yang mewajibkan alasan (Pengaturan admin). */
+  actualThresholdMin: number;
 };
 
 const name = (u: { username: string; profile: { fullName: string } | null } | null) => (u ? (u.profile?.fullName ?? u.username) : null);
@@ -84,7 +91,7 @@ export async function loadOpsCalendar(unitId: string, from: string, days: number
         booking: {
           select: {
             id: true, code: true, status: true, leaseType: true, simulatorId: true, personCount: true, pilotName: true, notes: true,
-            startAt: true, endAt: true, actualStartAt: true, actualEndAt: true,
+            startAt: true, endAt: true, actualStartAt: true, actualEndAt: true, actualReason: true, actualNote: true,
             program: { select: { name: true } },
             company: { select: { name: true } },
             user: { select: { username: true, profile: { select: { fullName: true, companyName: true } } } },
@@ -119,6 +126,8 @@ export async function loadOpsCalendar(unitId: string, from: string, days: number
         endAt: b.endAt.toISOString(),
         actualStartAt: b.actualStartAt?.toISOString() ?? null,
         actualEndAt: b.actualEndAt?.toISOString() ?? null,
+        actualReason: b.actualReason,
+        actualNote: b.actualNote,
         instructors: b.instructorBlocks.map((i) => ({ id: i.instructorId, name: name(i.instructor) ?? "-", accepted: Boolean(i.acceptedAt) })),
         notes: b.notes,
       });
@@ -136,6 +145,8 @@ export async function loadOpsCalendar(unitId: string, from: string, days: number
         endAt: g.endAt.toISOString(),
         actualStartAt: g.actualStartAt?.toISOString() ?? null,
         actualEndAt: g.actualEndAt?.toISOString() ?? null,
+        actualReason: g.actualReason,
+        actualNote: g.actualNote,
         createdBy: name(g.createdBy),
       });
     } else {
@@ -150,5 +161,6 @@ export async function loadOpsCalendar(unitId: string, from: string, days: number
     days,
     openings: openings.map((o) => ({ id: o.id, leaseType: o.leaseType, startAt: o.startAt.toISOString(), endAt: o.endAt.toISOString(), note: o.note, createdBy: name(o.createdBy) })),
     items: [...items.values()],
+    actualThresholdMin: (await getOpsSettings()).actualReasonThresholdMin,
   };
 }

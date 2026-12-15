@@ -8,6 +8,7 @@ import { COMPETENCIES, SCORE_LABEL } from "@/lib/competency";
 import { fmtDateTime, fmtRange } from "@/lib/time";
 import { issueCertificateAction, saveLogbookAction } from "../../actions";
 import { ActualHoursForm } from "@/components/ops/actual-hours-form";
+import { getOpsSettings } from "@/lib/settings";
 
 export const metadata = { title: "Sesi" };
 
@@ -31,8 +32,8 @@ export default async function SessionDetail({ params }: PageProps<"/instructor/s
           </Card>
           {["PENDING_REVIEW", "WAIT_PAYMENT", "PAYMENT_VALIDATION", "CONFIRMED", "COMPLETED"].includes(b.status) && (
             <Card title="Jam aktual di simulator">
-              <p className="mb-3 text-xs text-slate-500">Isi jam mulai/selesai sebenarnya di perangkat. Bisa diubah kapan saja; setiap perubahan tercatat. Rekap jam & flight hours peserta memakai jam aktual.</p>
-              <ActualHoursForm target={{ type: "booking", id: b.id }} startAt={b.startAt.toISOString()} endAt={b.endAt.toISOString()} actualStartAt={b.actualStartAt?.toISOString() ?? null} actualEndAt={b.actualEndAt?.toISOString() ?? null} />
+              <p className="mb-3 text-xs text-slate-500">Isi jam mulai/selesai sebenarnya di perangkat. Bisa diubah kapan saja; setiap perubahan tercatat. Bila selisih dengan jadwal besar, pilih alasannya. Rekap jam & flight hours peserta memakai jam aktual.</p>
+              <ActualHoursForm target={{ type: "booking", id: b.id }} startAt={b.startAt.toISOString()} endAt={b.endAt.toISOString()} actualStartAt={b.actualStartAt?.toISOString() ?? null} actualEndAt={b.actualEndAt?.toISOString() ?? null} actualReason={b.actualReason} actualNote={b.actualNote} thresholdMin={(await getOpsSettings()).actualReasonThresholdMin} />
             </Card>
           )}
           <Card title="Logbook & penilaian">

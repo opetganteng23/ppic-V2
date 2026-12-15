@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "./prisma";
 import { audit } from "./audit";
 import type { CurrentUser } from "./auth";
+import { DEFAULT_REASON_THRESHOLD_MIN } from "./usage-deviation";
 
 /**
  * Pengaturan bisnis yang diatur admin di /admin/settings (bukan di kode).
@@ -74,4 +75,30 @@ export function applyTax(net: number, s: Pick<BusinessSettings, "ppnPercent" | "
 /** Kalimat kebijakan refund untuk ditampilkan ke pengguna. */
 export function refundPolicyText(s: BusinessSettings) {
   return `Batal ≥ ${s.refundFullDays} hari sebelum sesi: refund ${s.refundFullPercent}%. ${s.refundPartialDays}–${Math.max(s.refundPartialDays, s.refundFullDays - 1)} hari: ${s.refundPartialPercent}%. Kurang dari ${s.refundPartialDays} hari: ${s.refundLatePercent}%.`;
+}
+
+// ───────────── Pengaturan operasional 142 ─────────────
+/** Pengaturan operasional (log aktual penggunaan alat). Diatur admin; dibaca 142 tanpa akses finance. */
+export const opsSettingsSchema = z.object({
+  /** Selisih jam aktual vs booking (menit) yang mewajibkan alasan. Selisih LEBIH DARI angka ini → alasan wajib. */
+  actualReasonThresholdMin: z.coerce.number().int().min(0, "Minimal 0 menit").max(240, "Maksimal 240 menit"),
+});
+export type OpsSettings = z.infer<typeof opsSettingsSchema>;
+export const DEFAULT_OPS: OpsSettings = { actualReasonThresholdMin: DEFAULT_REASON_THRESHOLD_MIN };
+const OPS_KEY = "ops";
+
+export const getOpsSettings = cache(async (): Promise<OpsSettings> => {
+  const row = await prisma.appSetting.findUnique({ where: { key: OPS_KEY } });
+  const parsed = opsSettingsSchema.safeParse({ ...DEFAULT_OPS, ...((row?.value as object | null) ?? {}) });
+  return parsed.success ? parsed.data : DEFAULT_OPS;
+});
+
+export async function saveOpsSettings(actor: CurrentUser, next: OpsSettings) {
+  const before = await getOpsSettings();
+  await prisma.appSetting.upsert({ where: { key: OPS_KEY }, update: { value: next }, create: { key: OPS_KEY, value: next } });
+  const changed = Object.fromEntries(
+    (Object.keys(next) as (keyof OpsSettings)[]).filter((k) => before[k] !== next[k]).map((k) => [k, { dari: before[k], ke: next[k] }]),
+  );
+  await audit({ actor, action: "SETTINGS_UPDATED", targetType: "AppSetting", targetId: OPS_KEY, metadata: { changed } });
+  return changed;
 }

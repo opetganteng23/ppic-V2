@@ -12,6 +12,7 @@ import { cancelGuestUse, createGuestUse, GuestConflictError, GuestUseError, move
 import { ActualHoursError, actualHoursHistory, setActualHours } from "@/lib/actual-hours";
 import { loadOpsCalendar } from "@/lib/ops-calendar";
 import { fmtDateTime } from "@/lib/time";
+import { USAGE_REASONS } from "@/lib/usage-deviation";
 
 /**
  * Aksi kalender petugas 142 (admin juga boleh sebagai cadangan). Semua aksi mengembalikan
@@ -112,13 +113,29 @@ export async function unassignInstructorOpsAction(bookingId: string, instructorI
 }
 
 // ───────────── Jam aktual ─────────────
-export async function setActualHoursAction(target: { type: "booking" | "guest"; id: string }, startAt: string | null, endAt: string | null, note?: string) {
+export type ActualSaveData = {
+  deviation: { startDiffMin: number; endDiffMin: number; durationDiffMin: number } | null;
+  conflicts: { kind: string; id: string; label: string; startAt: string; endAt: string }[];
+  unitId: string;
+};
+
+export async function setActualHoursAction(
+  target: { type: "booking" | "guest"; id: string },
+  startAt: string | null,
+  endAt: string | null,
+  log?: { reason?: string | null; note?: string | null },
+) {
   return run(async () => {
     const me = await assertRole(...SCHEDULERS, "INSTRUCTOR");
     const actual = startAt && endAt ? { startAt: iso.parse(startAt), endAt: iso.parse(endAt) } : null;
-    const r = await setActualHours(me, target, actual, note);
+    const reason = log?.reason ? z.enum(USAGE_REASONS).parse(log.reason) : null;
+    const note = z.string().max(300, "Catatan maksimal 300 karakter").optional().nullable().parse(log?.note);
+    const r = await setActualHours(me, z.object({ type: z.enum(["booking", "guest"]), id: z.string().min(1) }).parse(target), actual, { reason, note });
     revalidatePath("/instructor/sessions");
-    return r.changed ? (actual ? "Jam aktual disimpan." : "Jam aktual dikembalikan ke jadwal.") : "Tidak ada perubahan.";
+    revalidatePath("/ops/logs");
+    const data: ActualSaveData = { deviation: r.deviation, unitId: r.unitId, conflicts: r.conflicts.map((c) => ({ ...c, startAt: c.startAt.toISOString(), endAt: c.endAt.toISOString() })) };
+    const msg = r.changed ? (actual ? "Log aktual disimpan." : "Jam aktual dikembalikan ke jadwal.") : "Tidak ada perubahan.";
+    return { message: r.conflicts.length ? `${msg} Perhatian: pemakaian menabrak ${r.conflicts.length} jadwal lain di unit ini.` : msg, data };
   }, [...SCHEDULERS, "INSTRUCTOR"]);
 }
 

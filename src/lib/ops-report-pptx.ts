@@ -2,6 +2,7 @@ import "server-only";
 import PptxGenJS from "pptxgenjs";
 import type { OpsReport } from "./ops-report";
 import { fmtTime } from "./time";
+import { fmtDiff } from "./usage-deviation";
 
 /** Ringkasan operasional .pptx (tanpa data keuangan), gaya sama dengan executive summary finance. */
 const C = { navy: "0B2A5B", ink: "14213D", soft: "5B6577", card: "EEF3FB", line: "D6DEEA", blue: "257DE0", orange: "F47230", aqua: "00B894", violet: "7C3AED", white: "FFFFFF", cloud: "F8FAFD" };
@@ -97,6 +98,19 @@ export async function buildOpsPptx(r: OpsReport) {
     const s = slide("Instruktur", "Jam mengajar pada sesi terkonfirmasi/selesai (jam aktual)");
     if (r.instructors.length) tbl(s, ["Instruktur", "Sesi", "Peserta", "Jam"], r.instructors.slice(0, 15).map((i) => [i.name, ID(i.sessions), ID(i.persons), ID(i.hours, 1)]), { x: 0.5, y: 1.4, w: 8, colW: [4.4, 1.2, 1.2, 1.2], align: ["left", "right", "right", "right"] });
     else empty(s, 0.5, 1.6, 12);
+  }
+  {
+    const dv = r.deviation;
+    const s = slide("Log aktual vs booking", `Selisih durasi pemakaian per unit · alasan wajib bila > ${dv.thresholdMin} menit · tagihan tidak berubah`);
+    const W = 2.9, G = 0.2, X = 0.5;
+    card(s, X, 1.4, W, 1.2, `${ID(dv.recorded)} / ${ID(dv.sessions)}`, "Sesi dicatat", `${ID(dv.unrecordedPast)} lewat belum dicatat`);
+    card(s, X + (W + G), 1.4, W, 1.2, fmtDiff(dv.overMin), "Pemakaian lebih", `${ID(dv.over)} sesi`);
+    card(s, X + 2 * (W + G), 1.4, W, 1.2, fmtDiff(-dv.underMin), "Pemakaian kurang", `${ID(dv.under)} sesi`);
+    card(s, X + 3 * (W + G), 1.4, W, 1.2, ID(dv.beyond), "Di atas ambang", `${ID(dv.conflicts)} menabrak jadwal lain`);
+    if (dv.recorded) {
+      tbl(s, ["Unit", "Dicatat", "Lebih", "Kurang", "Netto", "> ambang"], dv.byUnit.map((u) => [u.label.split(" · ")[0], `${ID(u.recorded)}/${ID(u.sessions)}`, fmtDiff(u.overMin), fmtDiff(-u.underMin), fmtDiff(u.netMin), ID(u.beyond)]), { x: 0.5, y: 2.9, w: 7.2, colW: [1.6, 1.1, 1.2, 1.2, 1.2, 0.9], align: ["left", "right", "right", "right", "right", "right"] });
+      if (dv.byReason.length) tbl(s, ["Alasan", "Sesi", "Lebih", "Kurang"], dv.byReason.map((x) => [x.label, ID(x.count), fmtDiff(x.overMin), fmtDiff(-x.underMin)]), { x: 8.0, y: 2.9, w: 4.83, colW: [2.2, 0.7, 0.95, 0.98], align: ["left", "right", "right", "right"], fontSize: 9.5 });
+    } else T(s, "Belum ada jam aktual yang dicatat pada periode ini.", { x: 0.5, y: 3.0, w: 12, h: 0.4, fontSize: 13, color: C.soft, italic: true });
   }
   {
     const guests = r.sessions.filter((x) => x.category === "GUEST");

@@ -124,13 +124,15 @@ export async function moveGuestUse(actor: CurrentUser, id: string, range: { star
     await prisma.$transaction(async (tx) => {
       await tx.reservation.updateMany({ where: { guestUseId: g.id, releasedAt: null }, data: { releasedAt: new Date(), releaseReason: "RESCHEDULED" } });
       await holdSeats(tx, { simulatorId: g.simulatorId, range, seats: "ALL", kind: "GUEST_USE", guestUseId: g.id, note: `Tamu: ${g.guestName}` });
-      await tx.guestUse.update({ where: { id: g.id }, data: { startAt: range.startAt, endAt: range.endAt } });
+      // Log aktual milik jadwal lama: dikosongkan (sama seperti booking yang digeser), dicatat di audit.
+      const { CLEARED_ACTUAL_LOG } = await import("./actual-hours");
+      await tx.guestUse.update({ where: { id: g.id }, data: { startAt: range.startAt, endAt: range.endAt, ...(g.actualStartAt || g.actualEndAt ? CLEARED_ACTUAL_LOG : {}) } });
     });
   } catch (e) {
     if (e instanceof SlotConflictError || isExclusionViolation(e)) throw new GuestConflictError(await unitConflicts(g.unitId, range, { excludeGuestUseId: g.id }));
     throw e;
   }
-  await audit({ actor, action: "GUEST_USE_MOVED", targetType: "GuestUse", targetId: g.id, metadata: { dari: { startAt: g.startAt.toISOString(), endAt: g.endAt.toISOString() }, ke: { startAt: range.startAt.toISOString(), endAt: range.endAt.toISOString() } } });
+  await audit({ actor, action: "GUEST_USE_MOVED", targetType: "GuestUse", targetId: g.id, metadata: { dari: { startAt: g.startAt.toISOString(), endAt: g.endAt.toISOString() }, ke: { startAt: range.startAt.toISOString(), endAt: range.endAt.toISOString() }, ...(g.actualStartAt || g.actualEndAt ? { jamAktualDireset: { actualStartAt: g.actualStartAt, actualEndAt: g.actualEndAt, alasan: g.actualReason } } : {}) } });
 }
 
 /** Ubah keterangan tamu (nama, tujuan, catatan). */

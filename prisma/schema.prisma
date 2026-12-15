@@ -86,6 +86,15 @@ enum BookingStatus {
   EXPIRED // tidak dibayar sampai batas waktu, slot dilepas
 }
 
+/// Alasan selisih jam aktual vs jadwal (log aktual penggunaan alat, dicatat petugas 142).
+enum UsageReason {
+  TECHNICAL // kendala teknis
+  LATE_TRAINEE // peserta terlambat
+  EXTENDED // sesi diperpanjang
+  FINISHED_EARLY // selesai lebih cepat
+  OTHER // lainnya (catatan wajib)
+}
+
 enum ReservationKind {
   BOOKING
   MAINTENANCE // downtime simulator, mengunci semua kursi
@@ -243,6 +252,8 @@ model User {
   chatMessages      ChatMessage[]
   openingsCreated   ScheduleOpening[]  @relation("OpeningCreatedBy")
   guestUsesCreated  GuestUse[]         @relation("GuestUseCreatedBy")
+  actualLogsGuest   GuestUse[]         @relation("GuestUseActualRecordedBy")
+  actualLogsBooking Booking[]          @relation("BookingActualRecordedBy")
 }
 
 model Profile {
@@ -401,14 +412,14 @@ model Reservation {
 /// "ScheduleOpening_no_overlap" menolak dua pembukaan aktif yang overlap di unit yang sama,
 /// jadi satu rentang waktu hanya dibuka untuk satu jenis (wet ATAU dry).
 model ScheduleOpening {
-  id          String        @id @default(cuid())
+  id          String    @id @default(cuid())
   unitId      String
   leaseType   LeaseType
   startAt     DateTime
   endAt       DateTime
   note        String?
   createdById String?
-  createdAt   DateTime      @default(now())
+  createdAt   DateTime  @default(now())
   /// Ditutup kembali (booking yang sudah ada tetap berlaku; hanya booking baru yang dicegah).
   closedAt    DateTime?
   closedById  String?
@@ -423,28 +434,38 @@ model ScheduleOpening {
 /// Memegang seluruh kursi unit lewat Reservation kind GUEST_USE, jadi tidak bisa menimpa booking.
 /// Alasan hanya terlihat oleh 142 & admin; di kalender publik tampil netral "Terpakai".
 model GuestUse {
-  id            String    @id @default(cuid())
-  unitId        String
+  id                    String       @id @default(cuid())
+  unitId                String
   /// Mode yang dipakai (FFS/FTD) — untuk laporan.
-  simulatorId   String
-  guestName     String // nama tamu / maskapai / instansi
-  purpose       String // tujuan kunjungan / pemakaian
-  note          String?
-  startAt       DateTime
-  endAt         DateTime
+  simulatorId           String
+  guestName             String // nama tamu / maskapai / instansi
+  purpose               String // tujuan kunjungan / pemakaian
+  note                  String?
+  startAt               DateTime
+  endAt                 DateTime
   /// Jam aktual di perangkat (null = sama dengan jadwal).
-  actualStartAt DateTime?
-  actualEndAt   DateTime?
-  createdById   String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  cancelledAt   DateTime?
-  cancelReason  String?
+  actualStartAt         DateTime?
+  actualEndAt           DateTime?
+  /// Log aktual: selisih (menit) saat dicatat. start/end + = lebih lambat; duration + = pemakaian lebih.
+  /// Disimpan untuk kebutuhan biaya nanti; tagihan TIDAK diubah otomatis.
+  actualStartDiffMin    Int?
+  actualEndDiffMin      Int?
+  actualDurationDiffMin Int?
+  actualReason          UsageReason?
+  actualNote            String?
+  actualRecordedAt      DateTime?
+  actualRecordedById    String?
+  createdById           String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  cancelledAt           DateTime?
+  cancelReason          String?
 
-  unit         SimulatorUnit @relation(fields: [unitId], references: [id])
-  simulator    Simulator     @relation(fields: [simulatorId], references: [id])
-  createdBy    User?         @relation("GuestUseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  reservations Reservation[]
+  unit             SimulatorUnit @relation(fields: [unitId], references: [id])
+  simulator        Simulator     @relation(fields: [simulatorId], references: [id])
+  createdBy        User?         @relation("GuestUseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  actualRecordedBy User?         @relation("GuestUseActualRecordedBy", fields: [actualRecordedById], references: [id], onDelete: SetNull)
+  reservations     Reservation[]
 
   @@index([unitId, startAt])
 }
@@ -474,46 +495,56 @@ model InstructorBlock {
 // ─────────────────────────── Booking ───────────────────────────
 
 model Booking {
-  id             String        @id @default(cuid())
-  code           String        @unique // nomor booking yang tampil ke user
-  userId         String
-  createdById    String // user sendiri atau staff (admin/instruktur)
-  simulatorId    String
-  leaseType      LeaseType
+  id                    String        @id @default(cuid())
+  code                  String        @unique // nomor booking yang tampil ke user
+  userId                String
+  createdById           String // user sendiri atau staff (admin/instruktur)
+  simulatorId           String
+  leaseType             LeaseType
   /// Program wet lease (PPC, Initial Type Rating, ...). Wajib untuk WET.
-  programId      String?
-  personCount    Int           @default(1)
-  pilotName      String?
-  startAt        DateTime
-  endAt          DateTime
+  programId             String?
+  personCount           Int           @default(1)
+  pilotName             String?
+  startAt               DateTime
+  endAt                 DateTime
   /// Jam aktual di perangkat (diisi instruktur/142, bisa diubah kapan saja, tercatat di audit log).
   /// null = sama dengan jadwal. Laporan jam simulator & flight hours memakai jam aktual.
-  actualStartAt  DateTime?
-  actualEndAt    DateTime?
-  status         BookingStatus @default(DRAFT)
-  priceAmount    Int? // IDR total setelah diskon, dihitung saat submit
-  discountCode   String?
-  discountAmount Int           @default(0)
+  actualStartAt         DateTime?
+  actualEndAt           DateTime?
+  /// Log aktual: selisih (menit) saat dicatat. start/end + = lebih lambat; duration + = pemakaian lebih.
+  /// Disimpan untuk kebutuhan biaya nanti; tagihan TIDAK diubah otomatis.
+  actualStartDiffMin    Int?
+  actualEndDiffMin      Int?
+  actualDurationDiffMin Int?
+  actualReason          UsageReason?
+  actualNote            String?
+  actualRecordedAt      DateTime?
+  actualRecordedById    String?
+  status                BookingStatus @default(DRAFT)
+  priceAmount           Int? // IDR total setelah diskon, dihitung saat submit
+  discountCode          String?
+  discountAmount        Int           @default(0)
   /// PPN saat booking dibuat (snapshot dari Pengaturan, supaya perubahan tarif tidak mengubah invoice lama).
-  taxPercent     Int           @default(0)
+  taxPercent            Int           @default(0)
   /// true = harga sudah termasuk PPN; false = PPN ditambahkan di atas harga.
-  taxIncluded    Boolean       @default(true)
-  companyId      String? // booking atas nama perusahaan
+  taxIncluded           Boolean       @default(true)
+  companyId             String? // booking atas nama perusahaan
   /// true = tidak bayar di depan; masuk invoice perusahaan (Company.billingMode INVOICE).
-  billedToCompany  Boolean @default(false)
-  companyInvoiceId String?
-  notes          String?
-  cancelReason   String?
+  billedToCompany       Boolean       @default(false)
+  companyInvoiceId      String?
+  notes                 String?
+  cancelReason          String?
   /// Batas waktu reservasi ditahan (PENDING_REVIEW / WAIT_PAYMENT). Lewat → EXPIRED.
-  holdExpiresAt  DateTime?
-  submittedAt    DateTime?
-  confirmedAt    DateTime?
-  cancelledAt    DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  holdExpiresAt         DateTime?
+  submittedAt           DateTime?
+  confirmedAt           DateTime?
+  cancelledAt           DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   user             User              @relation("BookingUser", fields: [userId], references: [id])
   createdBy        User              @relation("BookingCreatedBy", fields: [createdById], references: [id])
+  actualRecordedBy User?             @relation("BookingActualRecordedBy", fields: [actualRecordedById], references: [id], onDelete: SetNull)
   simulator        Simulator         @relation(fields: [simulatorId], references: [id])
   program          TrainingProgram?  @relation(fields: [programId], references: [id])
   reservations     Reservation[]
@@ -533,33 +564,33 @@ model Booking {
 }
 
 model Payment {
-  id               String        @id @default(cuid())
-  bookingId        String
-  amount           Int // IDR
-  method           PaymentMethod
-  kind             PaymentKind   @default(FULL)
-  status           PaymentStatus @default(UNPAID)
+  id                String        @id @default(cuid())
+  bookingId         String
+  amount            Int // IDR
+  method            PaymentMethod
+  kind              PaymentKind   @default(FULL)
+  status            PaymentStatus @default(UNPAID)
   /// Batas bayar; lewat dari ini booking EXPIRED dan reservasi dilepas.
-  expiresAt        DateTime
-  invoiceNumber    String        @unique
-  externalRef      String?       @unique // id transaksi di provider (DOKU / referensi bank)
-  paymentUrl       String?
+  expiresAt         DateTime
+  invoiceNumber     String        @unique
+  externalRef       String?       @unique // id transaksi di provider (DOKU / referensi bank)
+  paymentUrl        String?
   /// Nomor Virtual Account yang diterbitkan untuk tagihan ini (satu VA per baris Payment).
-  vaNumber         String?       @unique
+  vaNumber          String?       @unique
   /// Kapan status terakhir dicek ke provider (job sinkronisasi status).
   lastStatusCheckAt DateTime?
-  proofKey         String? // bukti transfer di object storage
-  paidAt           DateTime?
-  validatedById    String?
-  validatedAt      DateTime?
-  rejectNote       String?
+  proofKey          String? // bukti transfer di object storage
+  paidAt            DateTime?
+  validatedById     String?
+  validatedAt       DateTime?
+  rejectNote        String?
   /// Nomor faktur pajak (e-Faktur/Coretax) diisi finance setelah terbit.
-  taxInvoiceNumber String?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  taxInvoiceNumber  String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
-  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  validatedBy User?    @relation("PaymentValidator", fields: [validatedById], references: [id])
+  booking     Booking              @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  validatedBy User?                @relation("PaymentValidator", fields: [validatedById], references: [id])
   refunds     Refund[]
   callbacks   PaymentCallback[]
   reconItems  ReconciliationItem[]
@@ -596,14 +627,14 @@ model PaymentCallback {
 
 /// Buku besar bank tiruan untuk mode MANDIRI_MODE=mock (uji tanpa API bank asli).
 model SandboxBankTxn {
-  id            String   @id @default(cuid())
-  provider      String   @default("MANDIRI_VA")
-  vaNumber      String
-  amount        Int
-  reference     String   @unique
-  paidAt        DateTime @default(now())
-  createdById   String?
-  createdAt     DateTime @default(now())
+  id          String   @id @default(cuid())
+  provider    String   @default("MANDIRI_VA")
+  vaNumber    String
+  amount      Int
+  reference   String   @unique
+  paidAt      DateTime @default(now())
+  createdById String?
+  createdAt   DateTime @default(now())
 
   @@index([paidAt])
   @@index([vaNumber])
@@ -611,20 +642,20 @@ model SandboxBankTxn {
 
 /// Satu kali rekonsiliasi (impor laporan mutasi bank / tarik otomatis).
 model ReconciliationRun {
-  id            String   @id @default(cuid())
-  provider      String   @default("MANDIRI_VA")
-  periodStart   DateTime @db.Date
-  periodEnd     DateTime @db.Date
-  source        String // "upload" | "api" | "sandbox"
-  fileName      String?
-  fileSha256    String?
-  lineCount     Int      @default(0)
-  matchedCount  Int      @default(0)
-  issueCount    Int      @default(0)
-  bankTotal     Int      @default(0)
-  systemTotal   Int      @default(0)
-  createdById   String?
-  createdAt     DateTime @default(now())
+  id           String   @id @default(cuid())
+  provider     String   @default("MANDIRI_VA")
+  periodStart  DateTime @db.Date
+  periodEnd    DateTime @db.Date
+  source       String // "upload" | "api" | "sandbox"
+  fileName     String?
+  fileSha256   String?
+  lineCount    Int      @default(0)
+  matchedCount Int      @default(0)
+  issueCount   Int      @default(0)
+  bankTotal    Int      @default(0)
+  systemTotal  Int      @default(0)
+  createdById  String?
+  createdAt    DateTime @default(now())
 
   items ReconciliationItem[]
 
@@ -632,21 +663,21 @@ model ReconciliationRun {
 }
 
 model ReconciliationItem {
-  id          String      @id @default(cuid())
-  runId       String
-  status      ReconStatus
-  paymentId   String?
-  vaNumber    String?
-  bankAmount  Int?
+  id           String      @id @default(cuid())
+  runId        String
+  status       ReconStatus
+  paymentId    String?
+  vaNumber     String?
+  bankAmount   Int?
   systemAmount Int?
-  bankRef     String?
-  bankTxnAt   DateTime?
-  description String?
-  raw         Json?
+  bankRef      String?
+  bankTxnAt    DateTime?
+  description  String?
+  raw          Json?
   /// Selisih yang sudah ditindaklanjuti finance (catatan wajib, tercatat di audit log).
-  resolvedAt  DateTime?
+  resolvedAt   DateTime?
   resolvedById String?
-  resolveNote String?
+  resolveNote  String?
 
   run     ReconciliationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
   payment Payment?          @relation(fields: [paymentId], references: [id], onDelete: SetNull)
@@ -814,22 +845,22 @@ model WaitlistEntry {
 // ───────────────────── Phase 3: bisnis & keuangan ─────────────────────
 
 model Company {
-  id             String   @id @default(cuid())
-  name           String   @unique
+  id              String            @id @default(cuid())
+  name            String            @unique
   /// Jenis pelanggan untuk laporan (maskapai / sekolah penerbangan / lainnya).
-  kind           CompanyKind @default(OTHER)
-  npwp           String?
-  address        String?
-  billingEmail   String?
+  kind            CompanyKind       @default(OTHER)
+  npwp            String?
+  address         String?
+  billingEmail    String?
   /// Persentase uang muka (mis. 30). Null = bayar penuh di depan.
-  depositPercent Int?
-  isActive       Boolean  @default(true)
+  depositPercent  Int?
+  isActive        Boolean           @default(true)
   /// Verifikasi dokumen perusahaan oleh admin.
-  status          CompanyStatus @default(DRAFT)
+  status          CompanyStatus     @default(DRAFT)
   /// PREPAID = bayar di depan per booking; INVOICE = ditagih belakangan lewat invoice perusahaan.
-  billingMode     BillingMode   @default(PREPAID)
-  billingCycle    BillingCycle  @default(MONTHLY)
-  paymentTermDays Int           @default(30)
+  billingMode     BillingMode       @default(PREPAID)
+  billingCycle    BillingCycle      @default(MONTHLY)
+  paymentTermDays Int               @default(30)
   /// Batas total tagihan berjalan (belum dibayar). Null = tanpa batas.
   creditLimit     Int?
   picName         String?
@@ -841,8 +872,8 @@ model Company {
   reviewNote      String?
   documents       CompanyDocument[]
   invoices        CompanyInvoice[]
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   members        User[]
   bookings       Booking[]

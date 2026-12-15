@@ -4,6 +4,7 @@ import { BarList } from "@/components/ops/bars";
 import { buildOpsReport, CATEGORY_LABEL, parseOpsFilter } from "@/lib/ops-report";
 import { opsUnits } from "@/lib/ops-calendar";
 import { fmtTime } from "@/lib/time";
+import { fmtDiff } from "@/lib/usage-deviation";
 
 export const metadata = { title: "Laporan operasional" };
 
@@ -17,6 +18,7 @@ export default async function OpsReportPage({ searchParams }: PageProps<"/ops/re
   const [r, units] = await Promise.all([buildOpsReport(f), opsUnits()]);
   const qs = new URLSearchParams({ from: f.from, to: f.to, ...(f.unitId ? { unit: f.unitId } : {}) }).toString();
   const k = r.kpi;
+  const dv = r.deviation;
   const inputCls = "rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm";
   return (
     <>
@@ -75,6 +77,26 @@ export default async function OpsReportPage({ searchParams }: PageProps<"/ops/re
           </Table>
         </Card>
       </div>
+      <Card
+        title={`Selisih aktual vs booking (log aktual penggunaan alat)`}
+        actions={<a href={`/ops/logs?${qs}`} className="text-sm font-medium text-brand-700 hover:underline">Buka daftar log →</a>}
+        className="mb-6"
+      >
+        <p className="mb-3 text-xs text-slate-500">
+          Lebih/kurang = selisih durasi pemakaian aktual dibanding booking (dasar bila nanti ada dampak biaya; tagihan saat ini tidak berubah).
+          {" "}{dv.recorded} dari {dv.sessions} sesi sudah dicatat · {dv.beyond} di atas ambang {dv.thresholdMin} menit · {dv.conflicts} menabrak jadwal lain · {dv.unrecordedPast} sesi lewat belum dicatat.
+        </p>
+        <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+          <Table head={["Unit", "Dicatat", "Lebih", "Kurang", "Menit lebih", "Menit kurang", "Netto", "> ambang"]}>
+            {dv.byUnit.map((u) => (
+              <tr key={u.key}><Td className="font-medium">{u.label}</Td><Td>{u.recorded}/{u.sessions}</Td><Td>{u.over}</Td><Td>{u.under}</Td><Td className="text-amber-700">{fmtDiff(u.overMin)}</Td><Td className="text-sky-700">{fmtDiff(-u.underMin)}</Td><Td className="font-semibold">{fmtDiff(u.netMin)}</Td><Td>{u.beyond}</Td></tr>
+            ))}
+          </Table>
+          <Table head={["Alasan", "Sesi", "Lebih", "Kurang"]} empty="Belum ada selisih tercatat.">
+            {dv.byReason.map((x) => <tr key={x.key}><Td>{x.label}</Td><Td>{x.count}</Td><Td className="text-amber-700">{fmtDiff(x.overMin)}</Td><Td className="text-sky-700">{fmtDiff(-x.underMin)}</Td></tr>)}
+          </Table>
+        </div>
+      </Card>
       <Card title={`Detail pemakaian (${r.sessions.length})`}>
         <Table head={["Tanggal", "Unit", "Kategori", "Pemesan / tamu", "Program / tujuan", "Jadwal", "Aktual", "Jam", "Instruktur"]} empty="Belum ada pemakaian pada periode ini.">
           {r.sessions.slice(0, 300).map((s) => (
@@ -85,7 +107,7 @@ export default async function OpsReportPage({ searchParams }: PageProps<"/ops/re
               <Td>{s.who}{s.company && <div className="text-xs text-slate-500">{s.company}</div>}</Td>
               <Td>{s.what}</Td>
               <Td className="whitespace-nowrap">{fmtTime(s.scheduledStart)}–{fmtTime(s.scheduledEnd)}</Td>
-              <Td className={`whitespace-nowrap ${s.edited ? "font-semibold text-brand-800" : ""}`}>{fmtTime(s.actualStart)}–{fmtTime(s.actualEnd)}{s.startDeltaMin >= 15 && <div className="text-xs text-amber-700">+{s.startDeltaMin} mnt</div>}</Td>
+              <Td className={`whitespace-nowrap ${s.edited ? "font-semibold text-brand-800" : ""}`}>{fmtTime(s.actualStart)}–{fmtTime(s.actualEnd)}{s.edited && s.durationDiffMin !== 0 && <div className={`text-xs ${s.durationDiffMin > 0 ? "text-amber-700" : "text-sky-700"}`}>durasi {fmtDiff(s.durationDiffMin)}</div>}{s.startDeltaMin >= 15 && <div className="text-xs text-amber-700">mulai +{s.startDeltaMin} mnt</div>}</Td>
               <Td>{n1(s.hours)}</Td>
               <Td className="text-xs">{s.instructor ?? "-"}</Td>
             </tr>

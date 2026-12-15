@@ -164,10 +164,10 @@ d("role 142", () => {
   it("jam aktual: 142 bisa ubah kapan saja, tercatat nilai lama → baru; instruktur hanya sesinya sendiri", async () => {
     const b = await mkBooking();
     const a1 = { startAt: wibToDate(DATE, "07:45"), endAt: wibToDate(DATE, "11:15") };
-    await setActualHours(ops, { type: "booking", id: b.id }, a1);
+    await setActualHours(ops, { type: "booking", id: b.id }, a1, { reason: "LATE_TRAINEE" });
     await prisma.booking.update({ where: { id: b.id }, data: { status: "COMPLETED" } });
     const a2 = { startAt: wibToDate(DATE, "07:50"), endAt: wibToDate(DATE, "11:30") };
-    await setActualHours(ops, { type: "booking", id: b.id }, a2); // tetap bisa setelah selesai (tanpa penguncian)
+    await setActualHours(ops, { type: "booking", id: b.id }, a2, { reason: "LATE_TRAINEE" }); // tetap bisa setelah selesai (tanpa penguncian)
     const logs = await prisma.auditLog.findMany({ where: { action: "ACTUAL_HOURS_UPDATED", targetId: b.id }, orderBy: { createdAt: "asc" } });
     expect(logs).toHaveLength(2);
     expect(logs[1].actorId).toBe(ops.id);
@@ -175,7 +175,7 @@ d("role 142", () => {
 
     await expect(setActualHours(actor(instructorId, "INSTRUCTOR"), { type: "booking", id: b.id }, a1)).rejects.toThrow(ActualHoursError);
     await prisma.instructorBlock.create({ data: { instructorId, bookingId: b.id, kind: "ASSIGNMENT", startAt: b.startAt, endAt: b.endAt } });
-    await setActualHours(actor(instructorId, "INSTRUCTOR"), { type: "booking", id: b.id }, a1);
+    await setActualHours(actor(instructorId, "INSTRUCTOR"), { type: "booking", id: b.id }, a1, { reason: "LATE_TRAINEE" });
     expect(await actualHoursHistory(actor(instructorId, "INSTRUCTOR"), { type: "booking", id: b.id })).toHaveLength(3);
     // Penugasan dilepas/diganti: tidak bisa mengubah maupun melihat riwayat.
     await prisma.instructorBlock.updateMany({ where: { instructorId, bookingId: b.id }, data: { releasedAt: new Date() } });

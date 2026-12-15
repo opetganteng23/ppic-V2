@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { assertRole } from "@/lib/auth";
 import { fail, formObject, success, zodFail, type ActionState } from "@/lib/form";
 import { audit, changes } from "@/lib/audit";
-import { businessSchema, saveBusinessSettings } from "@/lib/settings";
+import { businessSchema, opsSettingsSchema, saveBusinessSettings, saveOpsSettings } from "@/lib/settings";
 import { notify } from "@/lib/notify";
 import { approveBooking, BookingError, cancelBooking, completeBooking, createBooking, moveBooking, rejectBooking } from "@/lib/bookings";
 import { holdSeats, InstructorConflictError, SlotConflictError } from "@/lib/reservations";
@@ -569,6 +569,17 @@ export async function saveBusinessSettingsAction(_: ActionState, fd: FormData): 
   const changed = await saveBusinessSettings(me, parsed.data);
   revalidatePath("/admin/settings");
   return success(Object.keys(changed).length ? "Pengaturan disimpan dan tercatat di audit log. Berlaku untuk booking/pembatalan berikutnya." : "Tidak ada perubahan.");
+}
+
+// ───────────── Pengaturan operasional 142 (log aktual) ─────────────
+export async function saveOpsSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await assertRole("ADMIN");
+  const parsed = opsSettingsSchema.safeParse(formObject(fd));
+  if (!parsed.success) return zodFail(parsed.error);
+  const changed = await saveOpsSettings(me, parsed.data);
+  revalidatePath("/admin/settings");
+  revalidatePath("/ops/logs");
+  return success(Object.keys(changed).length ? "Ambang log aktual disimpan dan tercatat di audit log." : "Tidak ada perubahan.");
 }
 
 // ───────────── Pengaturan dokumen ─────────────

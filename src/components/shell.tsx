@@ -67,6 +67,7 @@ export const NAV: Record<string, NavItem[]> = {
   OPS142: [
     { href: "/ops", label: "Kalender" },
     { href: "/ops/instructors", label: "Ketersediaan instruktur" },
+    { href: "/ops/logs", label: "Log aktual alat" },
     { href: "/ops/guests", label: "Tamu & kunjungan" },
     { href: "/ops/report", label: "Laporan operasional" },
   ],
