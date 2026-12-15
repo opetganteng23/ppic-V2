@@ -1,7 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { BrandMark } from "@/components/brand";
-import { Hero3D } from "@/components/hero-3d";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -21,7 +21,18 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="relative isolate hidden overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-brand-800 p-12 text-white lg:flex lg:flex-col lg:justify-end">
         <div className="bg-nav-grid absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_center,black,transparent_80%)]" />
         <div className="absolute -right-24 -top-24 -z-10 h-96 w-96 rounded-full bg-brand-500/30 blur-3xl" />
-        <Hero3D className="absolute inset-x-0 top-0 -z-10 h-[70%]" />
+        <div className="absolute inset-x-0 top-0 -z-10 flex h-[70%] items-center justify-center p-10">
+          <div className="absolute h-[60%] w-[60%] rounded-full bg-gold-400/20 blur-3xl" aria-hidden="true" />
+          <Image
+            src="/brand/ppi-garuda.webp"
+            alt="Lambang Politeknik Penerbangan Indonesia Curug"
+            width={720}
+            height={819}
+            priority
+            sizes="420px"
+            className="animate-float relative h-[78%] w-auto object-contain drop-shadow-[0_20px_35px_rgb(0_0_0/0.35)]"
+          />
+        </div>
         <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight">Latihan terbang di simulator Boeing & Airbus</h2>
         <p className="mt-3 max-w-md text-brand-100/90">Booking sesi, unggah dokumen, bayar, dan pantau jam terbang dalam satu tempat.</p>
       </div>
