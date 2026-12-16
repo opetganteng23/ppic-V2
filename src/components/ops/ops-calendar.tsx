@@ -148,6 +148,9 @@ export function OpsCalendarView({ units, initialUnitId, initialDate, initialOpen
     reload();
   };
 
+  // Dialog menyimpan salinan item saat dibuka; pakai versi terbaru supaya status log aktual ikut berubah setelah disimpan.
+  const openItem = dialog?.kind === "item" ? (data?.items.find((x) => x.id === dialog.item.id) ?? dialog.item) : null;
+
   const H = ((END_MIN - START_MIN) / 60) * hourPx;
   const yOf = (min: number) => ((min - START_MIN) / 60) * hourPx;
   const minAt = (clientY: number, col: HTMLDivElement) => START_MIN + ((clientY - col.getBoundingClientRect().top) / hourPx) * 60;
@@ -467,17 +470,17 @@ export function OpsCalendarView({ units, initialUnitId, initialDate, initialOpen
           <SlotPanel sel={dialog.sel} cal={data} onDone={done} onError={(t) => notify(false, t)} />
         </Sheet>
       )}
-      {dialog?.kind === "item" && data && (
+      {openItem && data && (
         <Sheet
-          title={dialog.item.type === "BOOKING" ? `Booking ${dialog.item.code}` : dialog.item.type === "GUEST" ? `Tamu: ${dialog.item.guestName}` : "Maintenance"}
+          title={openItem.type === "BOOKING" ? `Booking ${openItem.code}` : openItem.type === "GUEST" ? `Tamu: ${openItem.guestName}` : "Maintenance"}
           onClose={() => setDialog(null)}
         >
-          {dialog.item.type === "BOOKING" ? (
-            <BookingPanel item={dialog.item} cal={data} isAdmin={isAdmin} onChanged={(t) => { notify(true, t); reload(); }} onMove={(date, s, e) => setDialog({ kind: "move", item: dialog.item as OpsBooking, date, startMin: s, endMin: e })} />
-          ) : dialog.item.type === "GUEST" ? (
-            <GuestPanel item={dialog.item} thresholdMin={data?.actualThresholdMin ?? 15} onDone={done} onChanged={(t) => { notify(true, t); reload(); }} onMove={(date, s, e) => setDialog({ kind: "move", item: dialog.item as OpsGuest, date, startMin: s, endMin: e })} />
+          {openItem.type === "BOOKING" ? (
+            <BookingPanel item={openItem} cal={data} isAdmin={isAdmin} onChanged={(t) => { notify(true, t); reload(); }} onMove={(date, s, e) => setDialog({ kind: "move", item: openItem as OpsBooking, date, startMin: s, endMin: e })} />
+          ) : openItem.type === "GUEST" ? (
+            <GuestPanel item={openItem} thresholdMin={data?.actualThresholdMin ?? 15} onDone={done} onChanged={(t) => { notify(true, t); reload(); }} onMove={(date, s, e) => setDialog({ kind: "move", item: openItem as OpsGuest, date, startMin: s, endMin: e })} />
           ) : (
-            <MaintenancePanel item={dialog.item} isAdmin={isAdmin} />
+            <MaintenancePanel item={openItem} isAdmin={isAdmin} />
           )}
         </Sheet>
       )}
