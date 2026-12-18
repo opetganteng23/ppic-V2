@@ -30,6 +30,8 @@ export type OpsBooking = {
   actualEndAt: string | null;
   actualReason: string | null;
   actualNote: string | null;
+  /** Dry selesai lebih cepat: unit dilepas mulai jam ini (sisa dibuka lagi). Jadwal & tagihan tetap. */
+  remainderReleasedAt: string | null;
   instructors: OpsInstructor[];
   notes: string | null;
 };
@@ -91,7 +93,7 @@ export async function loadOpsCalendar(unitId: string, from: string, days: number
         booking: {
           select: {
             id: true, code: true, status: true, leaseType: true, simulatorId: true, personCount: true, pilotName: true, notes: true,
-            startAt: true, endAt: true, actualStartAt: true, actualEndAt: true, actualReason: true, actualNote: true,
+            startAt: true, endAt: true, actualStartAt: true, actualEndAt: true, actualReason: true, actualNote: true, remainderReleasedAt: true,
             program: { select: { name: true } },
             company: { select: { name: true } },
             user: { select: { username: true, profile: { select: { fullName: true, companyName: true } } } },
@@ -128,6 +130,7 @@ export async function loadOpsCalendar(unitId: string, from: string, days: number
         actualEndAt: b.actualEndAt?.toISOString() ?? null,
         actualReason: b.actualReason,
         actualNote: b.actualNote,
+        remainderReleasedAt: b.remainderReleasedAt?.toISOString() ?? null,
         instructors: b.instructorBlocks.map((i) => ({ id: i.instructorId, name: name(i.instructor) ?? "-", accepted: Boolean(i.acceptedAt) })),
         notes: b.notes,
       });

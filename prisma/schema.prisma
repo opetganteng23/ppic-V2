@@ -95,6 +95,14 @@ enum UsageReason {
   OTHER // lainnya (catatan wajib)
 }
 
+/// Tindak lanjut 142 atas dampak jam aktual ke sesi lain (OPET 2026-12-19).
+enum ActualImpactAction {
+  SHIFT_NEXT // sesi berikutnya digeser (durasi tetap, peserta dinotifikasi)
+  TRIM_NEXT // awal sesi berikutnya dipotong (selesai tetap, peserta dinotifikasi)
+  OVERTIME // dicatat lembur, jadwal sesi lain tidak diubah
+  RELEASE_REMAINDER // dry selesai lebih cepat: sisa jam dibuka lagi sebagai slot tersedia
+}
+
 enum ReservationKind {
   BOOKING
   MAINTENANCE // downtime simulator, mengunci semua kursi
@@ -470,6 +478,34 @@ model GuestUse {
   @@index([unitId, startAt])
 }
 
+/// Jejak tindak lanjut dampak jam aktual: sesi sumber (molor / selesai cepat) → sesi terdampak.
+/// Setiap baris juga tercatat di AuditLog. Menit disimpan untuk kebutuhan biaya nanti.
+model ActualImpact {
+  id                 String             @id @default(cuid())
+  action             ActualImpactAction
+  sourceBookingId    String?
+  sourceGuestUseId   String?
+  affectedBookingId  String?
+  affectedGuestUseId String?
+  /// Kunci item terdampak lain (mis. maintenance) bila bukan booking/tamu.
+  affectedKey        String?
+  /// Menit yang terdampak (geser/potong/lembur/sisa yang dibuka).
+  minutes            Int
+  /// Jadwal terdampak sebelum & sesudah (untuk geser/potong/sisa).
+  fromStartAt        DateTime?
+  fromEndAt          DateTime?
+  toStartAt          DateTime?
+  toEndAt            DateTime?
+  openingId          String?
+  note               String?
+  actorId            String?
+  createdAt          DateTime           @default(now())
+
+  @@index([sourceBookingId])
+  @@index([sourceGuestUseId])
+  @@index([affectedBookingId])
+}
+
 /// Jadwal instruktur. Exclusion constraint "InstructorBlock_no_overlap"
 /// menolak instruktur ditugaskan/tidak-tersedia di dua tempat sekaligus.
 model InstructorBlock {
@@ -520,6 +556,9 @@ model Booking {
   actualNote            String?
   actualRecordedAt      DateTime?
   actualRecordedById    String?
+  /// Dry selesai lebih cepat: unit dilepas mulai jam ini sampai endAt (sisa dibuka 142 sebagai slot).
+  /// startAt/endAt & tagihan TIDAK berubah (dry tetap dibayar penuh sesuai jam booking).
+  remainderReleasedAt   DateTime?
   status                BookingStatus @default(DRAFT)
   priceAmount           Int? // IDR total setelah diskon, dihitung saat submit
   discountCode          String?

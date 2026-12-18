@@ -86,3 +86,67 @@ export function checkReason(d: Deviation, thresholdMin: number, reason: UsageRea
   if (reason === "OTHER" && (note ?? "").trim().length < 3) return "Alasan \"Lainnya\": tuliskan catatan singkat.";
   return null;
 }
+
+// ───────────── Dampak ke sesi lain (OPET 2026-12-19) ─────────────
+// Jadwal booking tetap komitmen; aktual hanya catatan. Sesi lain tidak pernah diubah otomatis:
+// 142 memilih tindak lanjut (geser / potong / catat lembur, atau buka sisa dry).
+
+/** Sisa minimal (menit) yang boleh dibuka lagi sebagai slot dry: 1 jam penuh. */
+export const MIN_REMAINDER_MIN = 60;
+const SLOT_MS = 30 * 60_000;
+
+/** Bulatkan ke atas ke kelipatan 30 menit (batas WIB sama dengan UTC karena selisihnya jam penuh). */
+export function ceilToSlot(d: Date) {
+  return new Date(Math.ceil(d.getTime() / SLOT_MS) * SLOT_MS);
+}
+
+export type RemainderPlan =
+  | { eligible: true; releaseFrom: Date; releaseTo: Date; minutes: number }
+  | { eligible: false; reason: string; minutes: number };
+
+/**
+ * Sisa jam bila sesi selesai lebih cepat. Hanya DRY (per jam) yang bisa dibuka lagi, mulai kelipatan
+ * 30 menit berikutnya setelah selesai aktual (dan setelah "sekarang", karena jam lewat tidak bisa dijual),
+ * dengan sisa minimal 1 jam penuh. WET (per sesi) hanya dicatat. Tagihan tidak berubah.
+ */
+export function remainderPlan(leaseType: "WET" | "DRY" | null, scheduled: Range, actual: Range, now = new Date()): RemainderPlan {
+  const left = min(scheduled.endAt.getTime() - actual.endAt.getTime());
+  if (left <= 0) return { eligible: false, reason: "Sesi tidak selesai lebih cepat.", minutes: 0 };
+  if (leaseType !== "DRY") return { eligible: false, reason: "Sisa sesi wet lease / tamu hanya dicatat, tidak dijual ulang.", minutes: left };
+  const from = ceilToSlot(new Date(Math.max(actual.endAt.getTime(), now.getTime())));
+  const minutes = min(scheduled.endAt.getTime() - from.getTime());
+  if (minutes < MIN_REMAINDER_MIN) {
+    return { eligible: false, reason: `Sisa yang masih bisa dipakai ${Math.max(0, minutes)} menit (minimal ${MIN_REMAINDER_MIN} menit penuh untuk dibuka lagi).`, minutes: left };
+  }
+  return { eligible: true, releaseFrom: from, releaseTo: scheduled.endAt, minutes };
+}
+
+/** Menit tumpang tindih dua rentang (0 bila tidak). */
+export function overlapMin(a: Range, b: Range) {
+  return Math.max(0, min(Math.min(a.endAt.getTime(), b.endAt.getTime()) - Math.max(a.startAt.getTime(), b.startAt.getTime())));
+}
+
+export type NextSessionPlan = {
+  /** Geser: durasi tetap, mulai tepat saat sesi sebelumnya selesai aktual. */
+  shift: { startAt: Date; endAt: Date; minutes: number } | null;
+  /** Potong: selesai tetap, mulai tepat saat sesi sebelumnya selesai aktual. */
+  trim: { startAt: Date; endAt: Date; minutes: number } | null;
+};
+
+/** Rencana geser/potong sesi berikutnya yang tertabrak sesi molor (yang selesai aktual di `actualEnd`). */
+export function nextSessionPlan(actualEnd: Date, next: Range): NextSessionPlan {
+  const delta = actualEnd.getTime() - next.startAt.getTime();
+  if (delta <= 0) return { shift: null, trim: null };
+  return {
+    shift: { startAt: actualEnd, endAt: new Date(next.endAt.getTime() + delta), minutes: min(delta) },
+    trim: actualEnd < next.endAt ? { startAt: actualEnd, endAt: next.endAt, minutes: min(delta) } : null,
+  };
+}
+
+export const IMPACT_ACTION_LABEL = {
+  SHIFT_NEXT: "Sesi berikutnya digeser",
+  TRIM_NEXT: "Awal sesi berikutnya dipotong",
+  OVERTIME: "Dicatat lembur (jadwal tidak diubah)",
+  RELEASE_REMAINDER: "Sisa jam dibuka lagi",
+} as const;
+export type ImpactAction = keyof typeof IMPACT_ACTION_LABEL;

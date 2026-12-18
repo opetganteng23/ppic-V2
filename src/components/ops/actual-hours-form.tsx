@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { actualHistoryAction, setActualHoursAction, type ActualSaveData } from "@/app/ops/actions";
 import { computeDeviation, deviationKind, fmtDiff, maxDeviationMin, reasonRequired, USAGE_REASON_LABEL, USAGE_REASONS, type UsageReason } from "@/lib/usage-deviation";
+import { ActualImpactPanel } from "./actual-impact-panel";
 import { addDays, durationLabel, hmOf, isoAt, keyOf, minOf, parseHm, rangeLabel } from "./time";
 
 type Target = { type: "booking" | "guest"; id: string };
@@ -17,7 +18,7 @@ const KIND_TONE = { OVER: "text-amber-700", UNDER: "text-sky-700", ON_SCHEDULE: 
  * Bisa diubah kapan saja tanpa persetujuan; setiap perubahan tercatat di audit log (riwayat di bawah).
  * Bila pemakaian keluar dari jadwal dan menabrak slot lain di unit yang sama, muncul peringatan.
  */
-export function ActualHoursForm({ target, startAt, endAt, actualStartAt, actualEndAt, actualReason, actualNote, thresholdMin, onSaved, compact }: {
+export function ActualHoursForm({ target, startAt, endAt, actualStartAt, actualEndAt, actualReason, actualNote, thresholdMin, onSaved, compact, manageImpact, unitId: unitIdProp }: {
   target: Target;
   startAt: string;
   endAt: string;
@@ -28,6 +29,9 @@ export function ActualHoursForm({ target, startAt, endAt, actualStartAt, actualE
   thresholdMin: number;
   onSaved?: (message: string) => void;
   compact?: boolean;
+  /** Petugas 142 / admin: tampilkan tindak lanjut dampak ke sesi lain (geser / potong / lembur / buka sisa). */
+  manageImpact?: boolean;
+  unitId?: string;
 }) {
   const s0 = actualStartAt ?? startAt;
   const e0 = actualEndAt ?? endAt;
@@ -40,6 +44,7 @@ export function ActualHoursForm({ target, startAt, endAt, actualStartAt, actualE
   const [conflicts, setConflicts] = useState<ActualSaveData["conflicts"]>([]);
   const [unitId, setUnitId] = useState<string | null>(null);
   const [history, setHistory] = useState<History | null>(null);
+  const [impactKey, setImpactKey] = useState(0);
   const [pending, start] = useTransition();
   const router = useRouter();
 
@@ -63,6 +68,7 @@ export function ActualHoursForm({ target, startAt, endAt, actualStartAt, actualE
       setUnitId(d?.unitId ?? null);
       if (r.ok) {
         setHistory(null);
+        setImpactKey((k) => k + 1);
         if (reset) {
           setDate(keyOf(startAt));
           setFrom(hmOf(minOf(startAt)));
@@ -126,7 +132,15 @@ export function ActualHoursForm({ target, startAt, endAt, actualStartAt, actualE
         </button>
       </div>
       {msg && <p className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-600"}`}>{msg.text}</p>}
-      {conflicts.length > 0 && (
+      {manageImpact && (
+        <ActualImpactPanel
+          target={target}
+          unitId={unitIdProp ?? unitId ?? undefined}
+          refreshKey={impactKey}
+          onChanged={(m) => (onSaved ? onSaved(m) : router.refresh())}
+        />
+      )}
+      {!manageImpact && conflicts.length > 0 && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
           <p className="font-semibold">Pemakaian keluar dari jadwal dan menabrak jadwal berikut di unit yang sama:</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">

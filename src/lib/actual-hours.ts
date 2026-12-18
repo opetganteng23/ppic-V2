@@ -58,8 +58,11 @@ export async function findActualConflicts(
     where: {
       unitId,
       releasedAt: null,
-      OR: windows.map((w) => ({ startAt: { lt: w.endAt }, endAt: { gt: w.startAt } })),
-      NOT: own.bookingId ? { bookingId: own.bookingId } : { guestUseId: own.guestUseId },
+      AND: [
+        { OR: windows.map((w) => ({ startAt: { lt: w.endAt }, endAt: { gt: w.startAt } })) },
+        // NOT { bookingId: X } di SQL ikut membuang baris ber-bookingId NULL (tamu/maintenance), jadi NULL diizinkan eksplisit.
+        own.bookingId ? { OR: [{ bookingId: null }, { bookingId: { not: own.bookingId } }] } : { OR: [{ guestUseId: null }, { guestUseId: { not: own.guestUseId } }] },
+      ],
     },
     include: {
       booking: { select: { id: true, code: true, user: { select: { username: true, profile: { select: { fullName: true } } } } } },
@@ -111,6 +114,10 @@ export async function setActualHours(actor: CurrentUser, target: ActualTarget, a
     if (!b) throw new ActualHoursError("Booking tidak ditemukan");
     if (!(await canEditBooking(actor, b.id))) throw new ActualHoursError("Anda tidak punya akses mengubah jam aktual sesi ini");
     if (!EDITABLE_STATUSES.includes(b.status)) throw new ActualHoursError("Jam aktual hanya untuk booking aktif atau selesai");
+    if (b.remainderReleasedAt && (!actual || actual.endAt > b.remainderReleasedAt)) {
+      // Sisa jam sudah dibuka lagi untuk pengguna lain; jam aktual tidak boleh melewati titik itu.
+      throw new ActualHoursError(`Sisa jam sesi ini sudah dibuka lagi mulai ${fmtTime(b.remainderReleasedAt)} WIB. Jam selesai aktual tidak boleh melewatinya.`);
+    }
     rec = { id: b.id, startAt: b.startAt, endAt: b.endAt, unitId: b.simulator.unitId, label: `Booking ${b.code}`, before: b };
   } else {
     if (actor.role !== "ADMIN" && actor.role !== "OPS142") throw new ActualHoursError("Hanya petugas 142 / admin yang bisa mengubah jam pemakaian tamu");
