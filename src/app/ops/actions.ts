@@ -10,6 +10,7 @@ import { assignToBooking, availableInstructors, unassignFromBooking } from "@/li
 import { closeOpening, OpeningError, openSlots } from "@/lib/openings";
 import { cancelGuestUse, createGuestUse, GuestConflictError, GuestUseError, moveGuestUse, updateGuestInfo, type Conflict } from "@/lib/guest-use";
 import { ActualHoursError, actualHoursHistory, setActualHours } from "@/lib/actual-hours";
+import { ActualImpactError, actualImpactState, releaseRemainder, resolveActualConflict } from "@/lib/actual-impact";
 import { loadOpsCalendar } from "@/lib/ops-calendar";
 import { fmtDateTime } from "@/lib/time";
 import { USAGE_REASONS } from "@/lib/usage-deviation";
@@ -36,7 +37,7 @@ async function run(fn: () => Promise<string | { message: string; data?: unknown 
     if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Isian tidak valid" };
     if (
       e instanceof AuthError || e instanceof BookingError || e instanceof SlotConflictError || e instanceof InstructorConflictError ||
-      e instanceof OpeningError || e instanceof GuestUseError || e instanceof ActualHoursError
+      e instanceof OpeningError || e instanceof GuestUseError || e instanceof ActualHoursError || e instanceof ActualImpactError
     ) return { ok: false, error: e.message };
     if (e instanceof Error && /tidak valid|tidak aktif|tidak ditemukan/i.test(e.message)) return { ok: false, error: e.message };
     console.error("[ops]", e);
@@ -143,6 +144,65 @@ export async function actualHistoryAction(target: { type: "booking" | "guest"; i
   const me = await assertRole(...SCHEDULERS, "INSTRUCTOR");
   const rows = await actualHoursHistory(me, target);
   return rows.map((r) => ({ at: r.createdAt.toISOString(), by: r.actor?.profile?.fullName ?? r.actor?.username ?? "sistem", message: r.message, metadata: r.metadata }));
+}
+
+// ───────────── Dampak jam aktual ke sesi lain ─────────────
+const targetSchema = z.object({ type: z.enum(["booking", "guest"]), id: z.string().min(1) });
+const iso2 = (d: Date) => d.toISOString();
+const range2 = (r: { startAt: Date; endAt: Date; minutes: number } | null) => (r ? { startAt: iso2(r.startAt), endAt: iso2(r.endAt), minutes: r.minutes } : null);
+
+export type ImpactStateData = {
+  conflicts: {
+    kind: "BOOKING" | "GUEST_USE" | "MAINTENANCE"; id: string; label: string; startAt: string; endAt: string; overlapMin: number; isNext: boolean;
+    shift: { startAt: string; endAt: string; minutes: number } | null; trim: { startAt: string; endAt: string; minutes: number } | null; overtimeAt: string | null;
+  }[];
+  remainder: { eligible: true; releaseFrom: string; releaseTo: string; minutes: number } | { eligible: false; reason: string; minutes: number } | null;
+  remainderReleasedAt: string | null;
+  impacts: { id: string; action: string; label: string; minutes: number; note: string | null; at: string; by: string }[];
+};
+
+/** Tabrakan, sisa jam, dan riwayat tindak lanjut sebuah sesi (hanya 142 / admin). */
+export async function actualImpactStateAction(target: { type: "booking" | "guest"; id: string }): Promise<ImpactStateData> {
+  const me = await assertRole(...SCHEDULERS);
+  const s = await actualImpactState(me, targetSchema.parse(target));
+  const rem = s.remainder;
+  return {
+    conflicts: s.conflicts.map((c) => ({ ...c, startAt: iso2(c.startAt), endAt: iso2(c.endAt), shift: range2(c.shift), trim: range2(c.trim), overtimeAt: c.overtimeAt ? iso2(c.overtimeAt) : null })),
+    remainder: rem ? (rem.eligible ? { eligible: true, releaseFrom: iso2(rem.releaseFrom), releaseTo: iso2(rem.releaseTo), minutes: rem.minutes } : rem) : null,
+    remainderReleasedAt: s.remainderReleasedAt ? iso2(s.remainderReleasedAt) : null,
+    impacts: s.impacts.map((i) => ({ ...i, at: iso2(i.at) })),
+  };
+}
+
+/** 142 menindaklanjuti sesi yang tertabrak: geser / potong / catat lembur. Tanpa lapor admin; peserta dinotifikasi. */
+export async function resolveActualConflictAction(
+  target: { type: "booking" | "guest"; id: string },
+  affected: { kind: "BOOKING" | "GUEST_USE" | "MAINTENANCE"; id: string },
+  action: "SHIFT_NEXT" | "TRIM_NEXT" | "OVERTIME",
+  note?: string | null,
+) {
+  return run(async () => {
+    const me = await assertRole(...SCHEDULERS);
+    const r = await resolveActualConflict(
+      me,
+      targetSchema.parse(target),
+      z.object({ kind: z.enum(["BOOKING", "GUEST_USE", "MAINTENANCE"]), id: z.string().min(1) }).parse(affected),
+      z.enum(["SHIFT_NEXT", "TRIM_NEXT", "OVERTIME"]).parse(action),
+      z.string().max(300, "Catatan maksimal 300 karakter").optional().nullable().parse(note),
+    );
+    revalidatePath("/ops/logs");
+    return r.message;
+  });
+}
+
+/** Dry selesai lebih cepat: buka sisa (≥ 1 jam penuh) sebagai slot tersedia. Tagihan tetap penuh. */
+export async function releaseRemainderAction(bookingId: string) {
+  return run(async () => {
+    const me = await assertRole(...SCHEDULERS);
+    const r = await releaseRemainder(me, { type: "booking", id: z.string().min(1).parse(bookingId) });
+    revalidatePath("/jadwal");
+    return r.message;
+  });
 }
 
 // ───────────── Tamu / kunjungan ─────────────

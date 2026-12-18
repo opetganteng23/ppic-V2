@@ -324,7 +324,7 @@ export function BookingPanel({ item, cal, isAdmin, onChanged, onMove }: {
       )}
 
       <Section title="Log aktual penggunaan alat">
-        <ActualHoursForm target={{ type: "booking", id: item.id }} startAt={item.startAt} endAt={item.endAt} actualStartAt={item.actualStartAt} actualEndAt={item.actualEndAt} actualReason={item.actualReason} actualNote={item.actualNote} thresholdMin={cal.actualThresholdMin} onSaved={onChanged} />
+        <ActualHoursForm target={{ type: "booking", id: item.id }} startAt={item.startAt} endAt={item.endAt} actualStartAt={item.actualStartAt} actualEndAt={item.actualEndAt} actualReason={item.actualReason} actualNote={item.actualNote} thresholdMin={cal.actualThresholdMin} onSaved={onChanged} manageImpact unitId={cal.unit.id} />
       </Section>
 
       {active && (
@@ -389,7 +389,7 @@ export function GuestPanel({ item, thresholdMin, onDone, onChanged, onMove }: { 
         </div>
       </Section>
       <Section title="Log aktual penggunaan alat">
-        <ActualHoursForm target={{ type: "guest", id: item.id }} startAt={item.startAt} endAt={item.endAt} actualStartAt={item.actualStartAt} actualEndAt={item.actualEndAt} actualReason={item.actualReason} actualNote={item.actualNote} thresholdMin={thresholdMin} onSaved={onChanged} />
+        <ActualHoursForm target={{ type: "guest", id: item.id }} startAt={item.startAt} endAt={item.endAt} actualStartAt={item.actualStartAt} actualEndAt={item.actualEndAt} actualReason={item.actualReason} actualNote={item.actualNote} thresholdMin={thresholdMin} onSaved={onChanged} manageImpact />
       </Section>
       <Section title="Geser">
         <div className="flex flex-wrap items-end gap-2">

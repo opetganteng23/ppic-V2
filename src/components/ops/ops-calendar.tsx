@@ -422,7 +422,8 @@ export function OpsCalendarView({ units, initialUnitId, initialDate, initialOpen
               )}
               {/* pemakaian */}
               {itemsOn(d).map((it) => {
-                const g = segment(it.startAt, it.endAt, d);
+                // Sisa dry yang sudah dibuka lagi tidak digambar sebagai terpakai.
+                const g = segment(it.startAt, it.type === "BOOKING" && it.remainderReleasedAt ? it.remainderReleasedAt : it.endAt, d);
                 const dragging = drag?.kind === "item" && drag.item.id === it.id && drag.moved;
                 const act = it.type !== "MAINTENANCE" && (it.actualStartAt || it.actualEndAt) ? segment(it.actualStartAt ?? it.startAt, it.actualEndAt ?? it.endAt, d) : null;
                 const h = yOf(g.e) - yOf(g.s);
